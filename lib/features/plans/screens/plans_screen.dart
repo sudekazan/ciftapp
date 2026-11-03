@@ -270,7 +270,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 52, color: AppColors.textSecondary),
+            Icon(icon, size: 52, color: AppColors.textSecondaryOf(context)),
             const SizedBox(height: 12),
             Text(
               message,
@@ -358,7 +358,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, color: AppColors.textSecondary, size: 20),
+                  icon: Icon(Icons.delete_outline_rounded, color: AppColors.textSecondaryOf(context), size: 20),
                   onPressed: () => plansProvider.deleteEvent(event.id),
                 ),
               ],
@@ -388,7 +388,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
             leading: IconButton(
               icon: Icon(
                 task.isCompleted ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                color: task.isCompleted ? AppColors.primary : AppColors.textSecondary,
+                color: task.isCompleted ? AppColors.primary : AppColors.textSecondaryOf(context),
                 size: 24,
               ),
               onPressed: () => plansProvider.toggleTask(task.id),
@@ -397,7 +397,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               task.title,
               style: TextStyle(
                 decoration: task.isCompleted ? TextDecoration.lineThrough : null,
-                color: task.isCompleted ? AppColors.textSecondary : null,
+                color: task.isCompleted ? AppColors.textSecondaryOf(context) : null,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -410,7 +410,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               style: const TextStyle(fontSize: 12),
             ),
             trailing: IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondary),
+              icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondaryOf(context)),
               onPressed: () => plansProvider.deleteTask(task.id),
             ),
           ),
@@ -438,7 +438,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
             leading: IconButton(
               icon: Icon(
                 item.isBought ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-                color: item.isBought ? AppColors.accentTeal : AppColors.textSecondary,
+                color: item.isBought ? AppColors.accentTeal : AppColors.textSecondaryOf(context),
                 size: 24,
               ),
               onPressed: () => plansProvider.toggleShoppingItem(item.id),
@@ -447,7 +447,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               item.name,
               style: TextStyle(
                 decoration: item.isBought ? TextDecoration.lineThrough : null,
-                color: item.isBought ? AppColors.textSecondary : null,
+                color: item.isBought ? AppColors.textSecondaryOf(context) : null,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -463,7 +463,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               style: const TextStyle(fontSize: 12),
             ),
             trailing: IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondary),
+              icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondaryOf(context)),
               onPressed: () => plansProvider.deleteShoppingItem(item.id),
             ),
           ),

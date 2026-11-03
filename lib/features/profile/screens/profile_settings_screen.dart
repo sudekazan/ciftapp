@@ -408,7 +408,7 @@ class ProfileSettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.textSecondary),
+                  leading: Icon(Icons.privacy_tip_outlined, color: AppColors.textSecondaryOf(context)),
                   title: Text(l10n.text('privacy_policy')),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {

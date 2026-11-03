@@ -120,7 +120,7 @@ class ModeSwitchSheet extends StatelessWidget {
               ),
               child: Icon(
                 icon,
-                color: isSelected ? Colors.white : AppColors.textSecondary,
+                color: isSelected ? Colors.white : AppColors.textSecondaryOf(context),
                 size: 24,
               ),
             ),

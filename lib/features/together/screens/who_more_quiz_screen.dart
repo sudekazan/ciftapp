@@ -141,7 +141,7 @@ class _WhoMoreQuizScreenState extends State<WhoMoreQuizScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: isWaiting
-                                    ? AppColors.textSecondary.withValues(alpha: 0.12)
+                                    ? AppColors.textSecondaryOf(context).withValues(alpha: 0.12)
                                     : isAgreed
                                         ? AppColors.accentTeal.withValues(alpha: 0.15)
                                         : AppColors.accentGold.withValues(alpha: 0.15),
@@ -158,7 +158,7 @@ class _WhoMoreQuizScreenState extends State<WhoMoreQuizScreen> {
                                             : Icons.info_outline_rounded,
                                     size: 13,
                                     color: isWaiting
-                                        ? AppColors.textSecondary
+                                        ? AppColors.textSecondaryOf(context)
                                         : isAgreed
                                             ? AppColors.accentTeal
                                             : AppColors.accentGold,
@@ -172,11 +172,11 @@ class _WhoMoreQuizScreenState extends State<WhoMoreQuizScreen> {
                                             : 'who_more_disagreed'),
                                     style: TextStyle(
                                       color: isWaiting
-                                          ? AppColors.textSecondary
+                                          ? AppColors.textSecondaryOf(context)
                                           : isAgreed
                                               ? AppColors.accentTeal
                                               : AppColors.accentGold,
-                                      fontSize: 10.5,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -295,7 +295,7 @@ class _WhoMoreQuizScreenState extends State<WhoMoreQuizScreen> {
           children: [
             Icon(
               voteKey == 'me' ? Icons.person_rounded : Icons.favorite_rounded,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              color: isSelected ? AppColors.primary : AppColors.textSecondaryOf(context),
               size: 22,
             ),
             const SizedBox(height: 6),

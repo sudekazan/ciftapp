@@ -202,7 +202,7 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.lock_rounded, color: AppColors.textSecondary, size: 32),
+                    Icon(Icons.lock_rounded, color: AppColors.textSecondaryOf(context), size: 32),
                     const SizedBox(height: 10),
                     Text(
                       l10n.text('dq_partner_locked'),

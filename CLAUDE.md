@@ -28,7 +28,7 @@ cd security-tests && npm test   # emülatör, JDK 21+
 # Kurallar
 - `premiumUntil` alanlarını yalnızca sunucu yazar; istemciden yazdırma.
 - `firestore.rules` ya da `storage.rules` değişirse `security-tests` çalıştır.
-- Commit biçimi: `ozellik: ...`, `duzeltme: ...`, `guvenlik: ...`, `uyumluluk: ...`, `dokuman: ...`
+- Commit mesajları Türkçe, kısa ve anlaşılır olsun. Başına `fix:`, `duzeltme:`, `ozellik:` gibi ön ek konmaz. Örnek: `Küçük yazıları 11 pt'ye çıkar`
 
 # Son kararlar
 - 2026-10-25: Paywall'da isteğe bağlı ömür boyu plan var.
@@ -36,3 +36,4 @@ cd security-tests && npm test   # emülatör, JDK 21+
 - 2026-10-25: 3. anıdan sonra bir kez uygulama içi değerlendirme isteniyor.
 - 2026-10-26: Uygulama partnersiz de kullanılabiliyor; paywall eşleşmeden sonra gösteriliyor.
 - 2026-10-26: Yaş sınırı 18+.
+- 2026-11-03: En küçük yazı 11 pt, yazılarda en az 4.5:1 kontrast (Apple HIG). İkincil yazı rengi için `AppColors.textSecondaryOf(context)`.

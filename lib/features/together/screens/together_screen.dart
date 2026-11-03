@@ -337,7 +337,7 @@ class TogetherScreen extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       decoration: item.isWatched ? TextDecoration.lineThrough : null,
-                      color: item.isWatched ? AppColors.textSecondary : null,
+                      color: item.isWatched ? AppColors.textSecondaryOf(context) : null,
                     ),
                   ),
                   subtitle: Text(
@@ -345,7 +345,7 @@ class TogetherScreen extends StatelessWidget {
                     style: const TextStyle(fontSize: 12),
                   ),
                   trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondary),
+                    icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondaryOf(context)),
                     onPressed: () => togetherProvider.deleteWatchlistItem(item.id),
                   ),
                 ),

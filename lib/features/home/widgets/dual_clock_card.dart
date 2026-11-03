@@ -239,7 +239,7 @@ class _DualClockCardState extends State<DualClockCard> {
                             ),
                           ),
                           if (isPaired && !appState.isPartnerTimeZoneAutomatic)
-                            Icon(Icons.edit_rounded, size: 12, color: AppColors.textSecondary),
+                            Icon(Icons.edit_rounded, size: 12, color: AppColors.textSecondaryOf(context)),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -249,7 +249,7 @@ class _DualClockCardState extends State<DualClockCard> {
                           fontSize: 28,
                           fontWeight: FontWeight.w800,
                           color: !isPaired
-                              ? AppColors.textSecondary
+                              ? AppColors.textSecondaryOf(context)
                               : isDark
                                   ? Colors.white
                                   : AppColors.textPrimary,

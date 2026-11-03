@@ -330,7 +330,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
                               ),
                               child: Text(
                                 '${index + 1}',
-                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -501,7 +501,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
                 children: _tags.map((tag) => Chip(
                   label: Text('#$tag', style: const TextStyle(fontSize: 11)),
                   onDeleted: () => setState(() => _tags.remove(tag)),
-                  deleteIconColor: AppColors.textSecondary,
+                  deleteIconColor: AppColors.textSecondaryOf(context),
                 )).toList(),
               ),
             ],

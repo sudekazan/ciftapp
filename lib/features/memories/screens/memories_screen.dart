@@ -416,9 +416,9 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                             if (memory.location != null)
                               Row(
                                 children: [
-                                  const Icon(Icons.location_on_rounded, size: 13, color: AppColors.textSecondary),
+                                  Icon(Icons.location_on_rounded, size: 13, color: AppColors.textSecondaryOf(context)),
                                   const SizedBox(width: 4),
-                                  Text(memory.location!, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                  Text(memory.location!, style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context))),
                                 ],
                               ),
                           ],
@@ -555,7 +555,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                         const SizedBox(height: 4),
                         Text(
                           DateFormat('d MMMM yyyy', _lang).format(item.targetDate),
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
                         ),
                       ],
                     ),
@@ -573,7 +573,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: isPast ? AppColors.textSecondary : AppColors.primary,
+                        color: isPast ? AppColors.textSecondaryOf(context) : AppColors.primary,
                       ),
                     ),
                   ),

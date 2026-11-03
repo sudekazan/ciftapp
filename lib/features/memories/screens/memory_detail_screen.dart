@@ -227,7 +227,7 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
                   // Date
                   Row(
                     children: [
-                      const Icon(Icons.calendar_month_rounded, size: 16, color: AppColors.textSecondary),
+                      Icon(Icons.calendar_month_rounded, size: 16, color: AppColors.textSecondaryOf(context)),
                       const SizedBox(width: 6),
                       Text(
                         DateFormat('d MMMM yyyy, EEEE', Localizations.localeOf(context).languageCode).format(memory.date),

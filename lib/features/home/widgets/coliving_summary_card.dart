@@ -91,7 +91,7 @@ class ColivingSummaryCard extends StatelessWidget {
                               task.isCompleted
                                   ? Icons.check_box_rounded
                                   : Icons.check_box_outline_blank_rounded,
-                              color: task.isCompleted ? AppColors.primary : AppColors.textSecondary,
+                              color: task.isCompleted ? AppColors.primary : AppColors.textSecondaryOf(context),
                               size: 22,
                             ),
                             const SizedBox(width: 10),

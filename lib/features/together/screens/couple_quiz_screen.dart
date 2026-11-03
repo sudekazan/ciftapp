@@ -187,7 +187,7 @@ class _CoupleQuizScreenState extends State<CoupleQuizScreen> {
                                       color: AppColors.primary,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Text(l10n.text('you'), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                    child: Text(l10n.text('you'), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                                   ),
                                 if (isPartnerChoice) ...[
                                   const SizedBox(width: 4),
@@ -197,7 +197,7 @@ class _CoupleQuizScreenState extends State<CoupleQuizScreen> {
                                       color: AppColors.secondary,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Text(partnerName, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                    child: Text(partnerName, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                                   ),
                                 ],
                               ],

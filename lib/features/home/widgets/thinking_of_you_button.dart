@@ -109,7 +109,7 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
             const SizedBox(height: 8),
             Text(
               AppLocalizations.of(context).textf('pulse_received_body', {'name': partnerName}),
-              style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textSecondaryOf(context)),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),

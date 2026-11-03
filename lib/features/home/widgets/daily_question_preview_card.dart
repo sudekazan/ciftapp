@@ -117,7 +117,7 @@ class DailyQuestionPreviewCard extends StatelessWidget {
                         style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+                    Icon(Icons.chevron_right_rounded, color: AppColors.textSecondaryOf(context)),
                   ],
                 ),
               ),
@@ -139,7 +139,7 @@ class DailyQuestionPreviewCard extends StatelessWidget {
                       style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+                  Icon(Icons.chevron_right_rounded, color: AppColors.textSecondaryOf(context)),
                 ],
               ),
             )

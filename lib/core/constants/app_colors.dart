@@ -21,7 +21,7 @@ class AppColors {
   static const Color surface = Colors.white;
   static const Color cardBg = Colors.white;
   static const Color textPrimary = Color(0xFF222B45);
-  static const Color textSecondary = Color(0xFF8F9BB3);
+  static const Color textSecondary = Color(0xFF637392);
   static const Color textMuted = Color(0xFFB5BAC9);
   static const Color divider = Color(0xFFEDF1F7);
 
@@ -32,6 +32,10 @@ class AppColors {
   static const Color darkTextPrimary = Color(0xFFF7F9FC);
   static const Color darkTextSecondary = Color(0xFF8F9BB3);
   static const Color darkDivider = Color(0xFF2D3548);
+
+  // Secondary text that stays readable in both themes
+  static Color textSecondaryOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? darkTextSecondary : textSecondary;
 
   // Gradients
   static const LinearGradient primaryGradient = LinearGradient(

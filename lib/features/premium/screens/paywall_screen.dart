@@ -334,7 +334,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
             ],
             Text(
               l10n.text('auto_renew_info'),
-              style: TextStyle(fontSize: 10.5, color: secondaryText, height: 1.4),
+              style: TextStyle(fontSize: 11, color: secondaryText, height: 1.4),
               textAlign: TextAlign.center,
             ),
             Row(
@@ -464,7 +464,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
           children: [
             Icon(
               isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+              color: isSelected ? AppColors.primary : AppColors.textSecondaryOf(context),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -493,7 +493,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                           ),
                           child: Text(
                             badge,
-                            style: const TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold),
+                            style: const TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold),
                           ),
                         ),
                     ],

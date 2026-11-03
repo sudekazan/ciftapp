@@ -466,7 +466,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
             alignment: Alignment.center,
             child: Column(
               children: [
-                const Icon(Icons.star_outline_rounded, size: 48, color: AppColors.textSecondary),
+                Icon(Icons.star_outline_rounded, size: 48, color: AppColors.textSecondaryOf(context)),
                 const SizedBox(height: 10),
                 Text(_t.text('dreams_empty_category'), style: theme.textTheme.bodyMedium),
               ],
@@ -503,7 +503,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                     fontWeight: FontWeight.bold,
                     fontSize: 14.5,
                     decoration: item.isCompleted ? TextDecoration.lineThrough : null,
-                    color: item.isCompleted ? AppColors.textSecondary : null,
+                    color: item.isCompleted ? AppColors.textSecondaryOf(context) : null,
                   ),
                 ),
                 subtitle: Column(
@@ -520,7 +520,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                           ),
                           child: Text(
                             _categoryLabel(item.category),
-                            style: const TextStyle(fontSize: 10.5, color: AppColors.primary, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.bold),
                           ),
                         ),
                         if (item.targetDate != null) ...[
@@ -603,7 +603,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                     const SizedBox(height: 2),
                     Text(
                       _t.text('notes_intro_sub'),
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.textSecondaryOf(context)),
                     ),
                   ],
                 ),
@@ -620,7 +620,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
             alignment: Alignment.center,
             child: Column(
               children: [
-                const Icon(Icons.mail_outline_rounded, size: 48, color: AppColors.textSecondary),
+                Icon(Icons.mail_outline_rounded, size: 48, color: AppColors.textSecondaryOf(context)),
                 const SizedBox(height: 10),
                 Text(_t.text('dreams_empty_capsule'), style: theme.textTheme.bodyMedium),
               ],
@@ -693,7 +693,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                                 const SizedBox(width: 4),
                                 Text(
                                   _t.text('note_locked_badge'),
-                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: AppColors.secondary),
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary),
                                 ),
                               ],
                             ),
@@ -787,7 +787,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 'name': note.senderName,
                 'date': DateFormat('d MMMM yyyy', _lang).format(note.unlockDate!),
               }),
-              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondaryOf(context)),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -840,7 +840,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(_t.textf('note_written_by', {'name': note.senderName}), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary)),
-                  Text(DateFormat('d MMMM yyyy', _lang).format(note.createdAt), style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  Text(DateFormat('d MMMM yyyy', _lang).format(note.createdAt), style: TextStyle(fontSize: 11, color: AppColors.textSecondaryOf(context))),
                 ],
               ),
               const Divider(height: 20),

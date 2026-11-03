@@ -296,7 +296,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                                       : Text(
                                           '${index + 1}',
                                           style: TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 11,
                                             fontWeight: FontWeight.bold,
                                             color: isCurrent
                                                 ? Colors.white
@@ -310,7 +310,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                                 child: Text(
                                   steps[index]['label'] as String,
                                   style: TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: 11,
                                     fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                                     color: isCurrent
                                         ? AppColors.primary
@@ -588,7 +588,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                           children: [
                             Text(
                               _t.text('profile_start_date'),
-                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                              style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context), fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -909,7 +909,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: isSelected ? AppColors.primaryDark : AppColors.textSecondary,
+                            color: isSelected ? AppColors.primaryDark : AppColors.textSecondaryOf(context),
                           ),
                         ),
                       ),
@@ -918,7 +918,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                 ),
                 Icon(
                   isSelected ? Icons.check_circle_rounded : Icons.radio_button_off_rounded,
-                  color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                  color: isSelected ? AppColors.primary : AppColors.textSecondaryOf(context),
                   size: 24,
                 ),
               ],
@@ -1248,7 +1248,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
               children: [
                 Icon(
                   isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                  color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                  color: isSelected ? AppColors.primary : AppColors.textSecondaryOf(context),
                   size: 22,
                 ),
                 const SizedBox(width: 12),

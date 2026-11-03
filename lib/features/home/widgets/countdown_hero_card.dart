@@ -294,7 +294,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
             Text(
               label,
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 9,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
               ),
