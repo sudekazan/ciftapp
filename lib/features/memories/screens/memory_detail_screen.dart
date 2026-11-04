@@ -1,12 +1,19 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/localization/content_labels.dart';
 import '../../../core/models/memory_item.dart';
 import '../../../core/providers/memories_provider.dart';
+import '../../../core/services/analytics_service.dart';
+import '../widgets/memory_share_card.dart';
 
 class MemoryDetailScreen extends StatefulWidget {
   final MemoryItem memory;
@@ -33,6 +40,89 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openShareSheet() async {
+    final l10n = _t;
+    final shareKey = GlobalKey();
+    bool isSharing = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark ? AppColors.darkSurface : Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.text('memory_share_preview_title'),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: RepaintBoundary(
+                    key: shareKey,
+                    child: MemoryShareCard(memory: widget.memory),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: isSharing
+                      ? null
+                      : () async {
+                          setSheetState(() => isSharing = true);
+                          final ok = await _captureAndShare(shareKey);
+                          if (!ctx.mounted) return;
+                          setSheetState(() => isSharing = false);
+                          if (ok) Navigator.pop(ctx);
+                        },
+                  icon: isSharing
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(Icons.ios_share_rounded),
+                  label: Text(isSharing ? l10n.text('memory_share_preparing') : l10n.text('memory_share_button')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Renders the on-screen [MemoryShareCard] to a PNG and opens the system
+  /// share sheet. Returns whether it succeeded (the sheet is only dismissed
+  /// on success, so the user can retry otherwise).
+  Future<bool> _captureAndShare(GlobalKey key) async {
+    try {
+      final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 3);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) return false;
+
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/yanyana_memory_${widget.memory.id}.png');
+      await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+
+      final result = await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+      if (result.status != ShareResultStatus.dismissed) {
+        unawaited(AnalyticsService.log('memory_shared'));
+      }
+      return true;
+    } catch (e) {
+      debugPrint('MemoryDetailScreen: share card error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t.text('memory_share_failed'))));
+      }
+      return false;
+    }
   }
 
   void _confirmDelete() {
@@ -72,6 +162,19 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
             expandedHeight: 340,
             pinned: true,
             actions: [
+              IconButton(
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: const BoxDecoration(
+                    color: Colors.black45,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.ios_share_rounded, color: Colors.white, size: 20),
+                ),
+                tooltip: _t.text('memory_share_tooltip'),
+                onPressed: _openShareSheet,
+              ),
+              const SizedBox(width: 4),
               IconButton(
                 icon: Container(
                   padding: const EdgeInsets.all(6),

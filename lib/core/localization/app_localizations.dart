@@ -360,6 +360,11 @@ class AppLocalizations {
       'memory_delete_confirm': 'Bu anıyı defterinizden silmek istediğinize emin misiniz?',
       'delete': 'Sil',
       'memory_all_photos': 'Tüm Fotoğraflar ({n})',
+      'memory_share_tooltip': 'Kart Olarak Paylaş',
+      'memory_share_preview_title': 'Anını Paylaş',
+      'memory_share_button': 'Paylaş',
+      'memory_share_preparing': 'Kart hazırlanıyor...',
+      'memory_share_failed': 'Kart hazırlanamadı. Lütfen tekrar dene.',
 
       // Planlar
       'event_title_label': 'Etkinlik Başlığı',
@@ -847,6 +852,11 @@ class AppLocalizations {
       'memory_delete_confirm': 'Are you sure you want to delete this memory?',
       'delete': 'Delete',
       'memory_all_photos': 'All Photos ({n})',
+      'memory_share_tooltip': 'Share as Card',
+      'memory_share_preview_title': 'Share Your Memory',
+      'memory_share_button': 'Share',
+      'memory_share_preparing': 'Preparing the card...',
+      'memory_share_failed': 'Could not prepare the card. Please try again.',
 
       // Planlar
       'event_title_label': 'Event Title',
