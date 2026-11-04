@@ -9,6 +9,7 @@
  *   "Seni düşünüyorum" sinyalini partnere push olarak gönderir.
  * - onAnswerWritten / onMemoryCreated / onNoteCreated: partnere bildirim.
  * - notifyUnlockedNotes: kilidi açılan zaman kapsüllerini saatlik bildirir.
+ * - notifyMilestones: her 500 günde ve her yıldönümünde çifte kutlama bildirimi gönderir.
  * - cleanupDeletedUser: Auth kullanıcısı silinince artık verileri temizler.
  *
  * Gerekli gizli anahtarlar (firebase functions:secrets:set ...):
@@ -231,6 +232,35 @@ exports.notifyUnlockedNotes = onSchedule('every 60 minutes', async () => {
     });
   }
   await stateRef.set({ lastRunMs: now });
+});
+
+/**
+ * Her gün bir kez: ilişki başlangıcından bu yana geçen gün sayısı bir
+ * kilometre taşına denk gelen (her 500 gün, her yıldönümü) eşleşmiş
+ * çiftlere kutlama bildirimi gönderir. `lastMilestoneNotifiedDays` tekrar
+ * çalışmada aynı günün ikinci kez bildirilmesini önler.
+ */
+exports.notifyMilestones = onSchedule('every 24 hours', async () => {
+  const now = Date.now();
+  const couples = await db.collection('couples').get();
+  for (const doc of couples.docs) {
+    const couple = doc.data();
+    if (!Array.isArray(couple.memberIds) || couple.memberIds.length !== 2) continue;
+    const startMs = Date.parse(couple.startDate);
+    if (!Number.isFinite(startMs)) continue;
+
+    const days = Math.floor((now - startMs) / (24 * 60 * 60 * 1000));
+    const milestone = h.milestoneFor(days);
+    if (!milestone || couple.lastMilestoneNotifiedDays === days) continue;
+
+    for (const uid of couple.memberIds) {
+      const key = milestone.kind === 'years' ? 'milestoneYears' : 'milestoneDays';
+      await sendToMember(couple, uid, h.message(h.langOf(couple, uid), key, milestone.n), {
+        type: 'milestone',
+      });
+    }
+    await doc.ref.update({ lastMilestoneNotifiedDays: days });
+  }
 });
 
 // ---------------------------------------------------------------------------

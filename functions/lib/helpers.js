@@ -87,6 +87,14 @@ const TEXTS = {
       body: locked ? 'Zaman kapsülü: kilidi açıldığında okuyabileceksin.' : 'Hemen okumak için dokun.',
     }),
     noteUnlocked: (n) => ({ title: 'Zaman kapsülün açıldı! 💌', body: `${n} sana yazdığı notu artık okuyabilirsin.` }),
+    milestoneYears: (n) => ({
+      title: `${n}. yıldönümünüz! 🎉`,
+      body: `Bugün ${n} yılınızı kutluyorsunuz.`,
+    }),
+    milestoneDays: (n) => ({
+      title: `${n} gün birlikte! 🎉`,
+      body: 'Küçük bir kutlamaya ne dersiniz?',
+    }),
   },
   en: {
     thinking: (n) => ({ title: `${n} is thinking of you 💗`, body: 'They wanted to touch your heart.' }),
@@ -101,12 +109,44 @@ const TEXTS = {
       body: locked ? 'Time capsule: you can read it once it unlocks.' : 'Tap to read it now.',
     }),
     noteUnlocked: (n) => ({ title: 'Your time capsule is open! 💌', body: `You can now read the note from ${n}.` }),
+    milestoneYears: (n) => ({
+      title: `Happy ${n}${ordinalSuffix(n)} anniversary! 🎉`,
+      body: `You're celebrating ${n} ${n === 1 ? 'year' : 'years'} together today.`,
+    }),
+    milestoneDays: (n) => ({
+      title: `${n} days together! 🎉`,
+      body: 'How about a little celebration?',
+    }),
   },
 };
 
 function message(lang, key, ...args) {
   const texts = TEXTS[lang] || TEXTS.tr;
   return texts[key](...args);
+}
+
+/** 1st, 2nd, 3rd, 4th... suffix for English ordinals. */
+function ordinalSuffix(n) {
+  if (n % 100 >= 11 && n % 100 <= 13) return 'th';
+  switch (n % 10) {
+    case 1: return 'st';
+    case 2: return 'nd';
+    case 3: return 'rd';
+    default: return 'th';
+  }
+}
+
+/** Her 500 günde bir ve her yıldönümünde (365, 730, ...) bir kilometre taşı. */
+const MILESTONE_DAY_STEP = 500;
+const MILESTONE_YEAR_DAYS = 365;
+function milestoneFor(days) {
+  if (days > 0 && days % MILESTONE_YEAR_DAYS === 0) {
+    return { kind: 'years', n: days / MILESTONE_YEAR_DAYS };
+  }
+  if (days > 0 && days % MILESTONE_DAY_STEP === 0) {
+    return { kind: 'days', n: days };
+  }
+  return null;
 }
 
 module.exports = {
@@ -119,5 +159,7 @@ module.exports = {
   latestPremium,
   newAnswerers,
   answererIds,
+  ordinalSuffix,
+  milestoneFor,
   message,
 };

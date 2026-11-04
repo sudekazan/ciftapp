@@ -60,3 +60,20 @@ test('messages are localized', () => {
   assert.match(h.message('en', 'thinking', 'Ayşe').title, /thinking of you/);
   assert.match(h.message('xx', 'note', 'Ayşe', true).body, /Zaman kapsülü/);
 });
+
+test('milestoneFor matches 500-day steps and anniversaries, not other days', () => {
+  assert.deepEqual(h.milestoneFor(500), { kind: 'days', n: 500 });
+  assert.deepEqual(h.milestoneFor(1000), { kind: 'days', n: 1000 });
+  assert.deepEqual(h.milestoneFor(365), { kind: 'years', n: 1 });
+  assert.deepEqual(h.milestoneFor(730), { kind: 'years', n: 2 });
+  assert.equal(h.milestoneFor(0), null);
+  assert.equal(h.milestoneFor(99), null);
+  assert.equal(h.milestoneFor(400), null);
+});
+
+test('milestone messages carry the right count', () => {
+  assert.match(h.message('tr', 'milestoneDays', 500).title, /500 gün/);
+  assert.match(h.message('tr', 'milestoneYears', 2).title, /2\. yıldönümünüz/);
+  assert.match(h.message('en', 'milestoneYears', 1).title, /1st anniversary/);
+  assert.match(h.message('en', 'milestoneYears', 2).title, /2nd anniversary/);
+});
