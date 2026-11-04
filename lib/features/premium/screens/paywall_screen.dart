@@ -115,9 +115,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
       switch (outcome) {
         case PurchaseOutcome.success:
           final trialDays = _trialDays[selectedPackage.identifier];
+          final product = selectedPackage.storeProduct;
           AnalyticsService.log(trialDays != null ? 'trial_started' : 'purchase', {
-            'product': selectedPackage.storeProduct.identifier,
+            'product': product.identifier,
             'source': widget.source.name,
+            // No charge happens today for a trial, so revenue is reported as 0 for
+            // it; Firebase Analytics reads 'value' + 'currency' for revenue totals.
+            'value': trialDays != null ? 0 : product.price,
+            'currency': product.currencyCode,
           });
           await appState.upgradeToPremium();
           if (!mounted) return;
