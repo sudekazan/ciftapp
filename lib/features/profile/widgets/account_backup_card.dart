@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/account_service.dart';
@@ -19,15 +20,32 @@ class AccountProviderButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final provider in providers) ...[
-          OutlinedButton.icon(
-            onPressed: busy ? null : () => onPressed(provider),
-            icon: Icon(provider == AccountProvider.apple ? Icons.apple_rounded : Icons.g_mobiledata_rounded, size: 24),
-            label: Text(l10n.text(provider == AccountProvider.apple ? 'account_with_apple' : 'account_with_google')),
-          ),
+          if (provider == AccountProvider.apple)
+            IgnorePointer(
+              ignoring: busy,
+              child: Opacity(
+                opacity: busy ? 0.6 : 1,
+                child: SizedBox(
+                  height: 44,
+                  child: SignInWithAppleButton(
+                    style: isDark ? SignInWithAppleButtonStyle.white : SignInWithAppleButtonStyle.black,
+                    borderRadius: BorderRadius.circular(8),
+                    onPressed: () => onPressed(provider),
+                  ),
+                ),
+              ),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: busy ? null : () => onPressed(provider),
+              icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
+              label: Text(l10n.text('account_with_google')),
+            ),
           const SizedBox(height: 8),
         ],
       ],

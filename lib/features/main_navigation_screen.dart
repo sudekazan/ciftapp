@@ -5,12 +5,14 @@ import '../core/constants/app_colors.dart';
 import '../core/localization/app_localizations.dart';
 import '../core/premium/premium_gate.dart';
 import '../core/providers/app_state_provider.dart';
+import '../core/services/account_service.dart';
 import '../core/services/notification_service.dart';
 import '../core/services/purchase_service.dart';
 import 'dreams/screens/dreams_screen.dart';
 import 'home/screens/home_screen.dart';
 import 'memories/screens/memories_screen.dart';
 import 'plans/screens/plans_screen.dart';
+import 'profile/widgets/account_backup_card.dart';
 import 'together/screens/together_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -27,6 +29,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   bool _pairingPromptsStarted = false;
 
   static const _notifPromptKey = 'ciftapp_notif_prompted';
+  static const _backupPromptKey = 'ciftapp_backup_prompted';
   static const _pairedPaywallKey = 'ciftapp_paired_paywall_shown';
 
   /// Set by builds that showed a paywall right after setup.
@@ -52,8 +55,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   /// Nothing is prompted before pairing: the paywall sells "one membership,
   /// two people" and notifications are about the partner. Once paired, a
-  /// dismissible paywall is shown once, then the notification prompt,
-  /// sequenced so the two never overlap.
+  /// dismissible paywall is shown once, then the notification prompt, then
+  /// (if the account is still anonymous) the account-backup prompt,
+  /// sequenced so none of them ever overlap.
   Future<void> _maybeStartPairingPrompts() async {
     if (!mounted || _pairingPromptsStarted) return;
     if (!Provider.of<AppStateProvider>(context, listen: false).currentUser.isPaired) return;
@@ -61,6 +65,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     await _maybeShowPairedPaywall();
     if (!mounted) return;
     await _maybeAskForNotifications();
+    if (!mounted) return;
+    await _maybeShowAccountBackupPrompt();
   }
 
   Future<void> _maybeShowPairedPaywall() async {
@@ -107,6 +113,60 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
     );
     if (allow == true) await NotificationService.instance.requestPermission();
+  }
+
+  /// Once, right after pairing: the account is still anonymous, so a new
+  /// phone or reinstall would lose it. Shown only when a provider (Apple /
+  /// Google) is actually available and not already linked.
+  Future<void> _maybeShowAccountBackupPrompt() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_backupPromptKey) ?? false) return;
+    await prefs.setBool(_backupPromptKey, true);
+
+    final accounts = AccountService.instance;
+    if (accounts.availableProviders.isEmpty || accounts.linkedProviders.isNotEmpty) return;
+    if (!mounted) return;
+
+    final l10n = AppLocalizations.of(context);
+    bool busy = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          icon: const Icon(Icons.cloud_off_rounded, color: AppColors.accentGold, size: 36),
+          title: Text(l10n.text('account_backup_title'), textAlign: TextAlign.center),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.text('account_backup_desc'), textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              AccountProviderButtons(
+                providers: accounts.availableProviders,
+                busy: busy,
+                onPressed: (provider) async {
+                  setDialogState(() => busy = true);
+                  final result = await accounts.link(provider);
+                  if (!ctx.mounted) return;
+                  setDialogState(() => busy = false);
+                  if (result == LinkResult.cancelled) return;
+                  Navigator.pop(ctx);
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.text('account_link_${result.name}'))),
+                  );
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(ctx),
+              child: Text(l10n.text('notif_prompt_later')),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _onTabTapped(int index) {
