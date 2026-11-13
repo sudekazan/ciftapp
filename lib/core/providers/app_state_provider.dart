@@ -16,6 +16,7 @@ import '../services/notification_service.dart';
 import '../services/photo_storage.dart';
 import '../services/purchase_service.dart';
 import '../services/time_zone_service.dart';
+import '../services/widget_sync_service.dart';
 
 class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   final CoupleSyncService _sync;
@@ -393,6 +394,12 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     // Live heartbeat / Thinking of You pulse
     final pulse = data['lastThinkingOfYou'];
     if (pulse is Map) await _handlePulse(Map<String, dynamic>.from(pulse), myUid);
+
+    unawaited(WidgetSyncService.sync(
+      startDate: _currentUser.relationshipStartDate,
+      partnerName: _currentUser.partnerName,
+      isPaired: _currentUser.isPaired,
+    ));
   }
 
   /// Applies settings the partner may have changed: dates, mode, time zone.
@@ -506,6 +513,11 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _hasCompletedSetup = true;
     notifyListeners();
     unawaited(AnalyticsService.log('setup_completed', {'mode': mode.id, 'with_code': isPairingWithCode ? 1 : 0}));
+    unawaited(WidgetSyncService.sync(
+      startDate: _currentUser.relationshipStartDate,
+      partnerName: _currentUser.partnerName,
+      isPaired: _currentUser.isPaired,
+    ));
 
     await prefs.setBool('ciftapp_setup_completed', true);
     await prefs.setString('ciftapp_user_name', name);
