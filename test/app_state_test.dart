@@ -106,6 +106,21 @@ void main() {
       expect(backend.couples['cpl_p']!['memberIds'], ['partner', 'me']);
     });
 
+    test('updating the reunion records who changed it for the partner notification', () async {
+      final state = AppStateProvider(sync: backend);
+      await settle();
+      await state.pairWithCode('CFT-ABCDEF');
+      await settle();
+
+      await state.updateReunion(date: DateTime(2026, 12, 20, 18, 30), location: 'İzmir');
+      await settle();
+
+      final couple = backend.couples['cpl_p']!;
+      expect(couple['reunionDate'], '2026-12-20T18:30:00.000');
+      expect(couple['reunionLocation'], 'İzmir');
+      expect(couple['reunionUpdatedBy'], 'me');
+    });
+
     test('an invite code cannot be used twice', () async {
       final state = AppStateProvider(sync: backend);
       await settle();

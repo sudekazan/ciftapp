@@ -3,6 +3,7 @@
 // Saf yardımcılar: Firebase'e bağımlı değiller, birim testleri test/ altında.
 
 const LIFETIME_MS = Date.UTC(2100, 0, 1);
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Çift belgesinde [senderId] dışındaki üyenin uid'i. */
 function partnerOf(couple, senderId) {
@@ -95,6 +96,24 @@ const TEXTS = {
       title: `${n} gün birlikte! 🎉`,
       body: 'Küçük bir kutlamaya ne dersiniz?',
     }),
+    milestoneMonths: (n) => ({
+      title: `${n}. ay dönümünüz kutlu olsun! 💞`,
+      body: `Bugün birlikte ${n} ayı geride bıraktınız.`,
+    }),
+    reunionTomorrow: (place) => ({ title: 'Yarın buluşuyorsunuz! ✈️', body: place || 'Geri sayım bitmek üzere.' }),
+    reunionToday: (place) => ({ title: 'Bugün buluşma günü! 💗', body: place || 'Sonunda yan yanasınız.' }),
+    specialDayTomorrow: (t) => ({ title: `Yarın: ${t} 🎈`, body: 'Özel gününüz yaklaşıyor.' }),
+    specialDayToday: (t) => ({ title: `Bugün: ${t} 🎉`, body: 'Özel gününüz kutlu olsun!' }),
+    reunionChanged: (n, date, place) => ({
+      title: `${n} buluşma tarihini güncelledi ✈️`,
+      body: place ? `${date} · ${place}` : date,
+    }),
+    events: (n, t) => ({ title: `${n} takvime bir plan ekledi 📅`, body: t || '' }),
+    tasks: (n, t) => ({ title: `${n} yeni bir görev ekledi ✅`, body: t || '' }),
+    shopping: (n, t) => ({ title: `${n} alışveriş listesine ekledi 🛒`, body: t || '' }),
+    bucket: (n, t) => ({ title: `${n} yeni bir hayal ekledi ✨`, body: t || '' }),
+    countdowns: (n, t) => ({ title: `${n} yeni bir özel gün ekledi 🎈`, body: t || '' }),
+    watchlist: (n, t) => ({ title: `${n} izleme listesine ekledi 🎬`, body: t || '' }),
   },
   en: {
     thinking: (n) => ({ title: `${n} is thinking of you 💗`, body: 'They wanted to touch your heart.' }),
@@ -117,6 +136,24 @@ const TEXTS = {
       title: `${n} days together! 🎉`,
       body: 'How about a little celebration?',
     }),
+    milestoneMonths: (n) => ({
+      title: `Happy ${n}-month anniversary! 💞`,
+      body: `You've been together for ${n} ${n === 1 ? 'month' : 'months'} today.`,
+    }),
+    reunionTomorrow: (place) => ({ title: 'You meet tomorrow! ✈️', body: place || 'The countdown is almost over.' }),
+    reunionToday: (place) => ({ title: "It's reunion day! 💗", body: place || 'Side by side at last.' }),
+    specialDayTomorrow: (t) => ({ title: `Tomorrow: ${t} 🎈`, body: 'Your special day is coming up.' }),
+    specialDayToday: (t) => ({ title: `Today: ${t} 🎉`, body: 'Happy special day!' }),
+    reunionChanged: (n, date, place) => ({
+      title: `${n} updated your reunion date ✈️`,
+      body: place ? `${date} · ${place}` : date,
+    }),
+    events: (n, t) => ({ title: `${n} added a plan to the calendar 📅`, body: t || '' }),
+    tasks: (n, t) => ({ title: `${n} added a new task ✅`, body: t || '' }),
+    shopping: (n, t) => ({ title: `${n} added to the shopping list 🛒`, body: t || '' }),
+    bucket: (n, t) => ({ title: `${n} added a new dream ✨`, body: t || '' }),
+    countdowns: (n, t) => ({ title: `${n} added a new special day 🎈`, body: t || '' }),
+    watchlist: (n, t) => ({ title: `${n} added to the watchlist 🎬`, body: t || '' }),
   },
 };
 
@@ -136,17 +173,108 @@ function ordinalSuffix(n) {
   }
 }
 
-/** Her 500 günde bir ve her yıldönümünde (365, 730, ...) bir kilometre taşı. */
-const MILESTONE_DAY_STEP = 500;
-const MILESTONE_YEAR_DAYS = 365;
-function milestoneFor(days) {
-  if (days > 0 && days % MILESTONE_YEAR_DAYS === 0) {
-    return { kind: 'years', n: days / MILESTONE_YEAR_DAYS };
+/** ISO metnin gün kısmı (YYYY-MM-DD). İstemci tarihleri kendi yerel saatiyle yazar. */
+function dayOf(iso) {
+  const m = typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.exec(iso);
+  return m ? m[0] : null;
+}
+
+function addDays(day, n) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Üyenin yerel günü ve saati: tz.{uid}.name, yoksa offsetMinutes, o da yoksa UTC. */
+function localNow(couple, uid, now = Date.now()) {
+  const zone = couple && couple.tz && couple.tz[uid];
+  if (zone && typeof zone.name === 'string') {
+    try {
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: zone.name,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          hourCycle: 'h23',
+        })
+          .formatToParts(new Date(now))
+          .map((p) => [p.type, p.value]),
+      );
+      return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
+    } catch (_) {
+      // Bilinmeyen saat dilimi adı: ofsete düş.
+    }
   }
-  if (days > 0 && days % MILESTONE_DAY_STEP === 0) {
-    return { kind: 'days', n: days };
-  }
+  const offset = zone && typeof zone.offsetMinutes === 'number' ? zone.offsetMinutes : 0;
+  const d = new Date(now + offset * 60 * 1000);
+  return { day: d.toISOString().slice(0, 10), hour: d.getUTCHours() };
+}
+
+/** [targetDay] bugünse 'today', yarınsa 'tomorrow', değilse null. */
+function reminderFor(targetDay, today) {
+  if (!targetDay || !today) return null;
+  if (targetDay === today) return 'today';
+  if (targetDay === addDays(today, 1)) return 'tomorrow';
   return null;
+}
+
+/** "20 Kasım" / "November 20". */
+function formatDay(day, lang) {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/**
+ * İlişki başlangıcından [today]'e kilometre taşı: yıldönümü, her 500 gün ya da
+ * ay dönümü (öncelik bu sırayla). Ay dönümü başlangıçla aynı gündür; o gün ayda
+ * yoksa ayın son günü (31 Ocak → 28 Şubat).
+ */
+const MILESTONE_DAY_STEP = 500;
+function milestoneFor(startDay, today) {
+  if (!startDay || !today || today <= startDay) return null;
+  const [sy, sm, sd] = startDay.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  const lastDayOfMonth = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+  const isMonthDay = td === Math.min(sd, lastDayOfMonth);
+  const months = (ty - sy) * 12 + (tm - sm);
+  if (isMonthDay && months % 12 === 0) return { kind: 'years', n: months / 12 };
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${startDay}T00:00:00Z`)) / DAY_MS);
+  if (days % MILESTONE_DAY_STEP === 0) return { kind: 'days', n: days };
+  if (isMonthDay) return { kind: 'months', n: months };
+  return null;
+}
+
+/** Partnere "yeni eklendi" bildirimi giden ortak koleksiyonlar → başlık. */
+const CREATED_ITEM_TITLES = {
+  events: (d) => d.title,
+  tasks: (d) => d.title,
+  shopping: (d) => d.name,
+  bucket: (d) => d.title,
+  countdowns: (d, lang) => (lang === 'en' ? d.titleEn : d.titleTr) || d.titleTr || d.titleEn,
+  watchlist: (d) => d.title,
+};
+
+function isNotifiedCollection(collection) {
+  return Object.prototype.hasOwnProperty.call(CREATED_ITEM_TITLES, collection);
+}
+
+function createdItemTitle(collection, doc, lang) {
+  return isNotifiedCollection(collection) ? CREATED_ITEM_TITLES[collection](doc, lang) || '' : '';
+}
+
+/**
+ * Belge gerçekten şimdi mi eklendi? Eşleşmede katılan tarafın eski yerel
+ * kayıtları da ortak alana yüklenir; `_order` oluşturulma zamanını koruduğu
+ * için bunlar (eşleşmeden önce ya da 15 dk'dan eski) bildirilmez.
+ */
+const FRESH_MS = 15 * 60 * 1000;
+function isFreshItem(doc, pairedAtMs, now = Date.now()) {
+  const createdMs = doc && doc._order;
+  if (typeof createdMs !== 'number' || now - createdMs > FRESH_MS) return false;
+  return pairedAtMs == null || createdMs >= pairedAtMs;
 }
 
 module.exports = {
@@ -160,6 +288,14 @@ module.exports = {
   newAnswerers,
   answererIds,
   ordinalSuffix,
+  dayOf,
+  addDays,
+  localNow,
+  reminderFor,
+  formatDay,
   milestoneFor,
+  isNotifiedCollection,
+  createdItemTitle,
+  isFreshItem,
   message,
 };

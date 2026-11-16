@@ -61,19 +61,100 @@ test('messages are localized', () => {
   assert.match(h.message('xx', 'note', 'Ayşe', true).body, /Zaman kapsülü/);
 });
 
-test('milestoneFor matches 500-day steps and anniversaries, not other days', () => {
-  assert.deepEqual(h.milestoneFor(500), { kind: 'days', n: 500 });
-  assert.deepEqual(h.milestoneFor(1000), { kind: 'days', n: 1000 });
-  assert.deepEqual(h.milestoneFor(365), { kind: 'years', n: 1 });
-  assert.deepEqual(h.milestoneFor(730), { kind: 'years', n: 2 });
-  assert.equal(h.milestoneFor(0), null);
-  assert.equal(h.milestoneFor(99), null);
-  assert.equal(h.milestoneFor(400), null);
+test('milestoneFor matches anniversaries, 500-day steps and monthiversaries on the calendar', () => {
+  const start = '2024-01-15';
+  assert.deepEqual(h.milestoneFor(start, '2025-01-15'), { kind: 'years', n: 1 });
+  assert.deepEqual(h.milestoneFor(start, '2026-01-15'), { kind: 'years', n: 2 });
+  assert.deepEqual(h.milestoneFor(start, h.addDays(start, 500)), { kind: 'days', n: 500 });
+  assert.deepEqual(h.milestoneFor(start, h.addDays(start, 1000)), { kind: 'days', n: 1000 });
+  assert.deepEqual(h.milestoneFor(start, '2024-02-15'), { kind: 'months', n: 1 });
+  assert.deepEqual(h.milestoneFor(start, '2025-03-15'), { kind: 'months', n: 14 });
+  assert.equal(h.milestoneFor(start, start), null);
+  assert.equal(h.milestoneFor(start, '2024-02-14'), null);
+  assert.equal(h.milestoneFor(start, '2023-12-15'), null);
+  assert.equal(h.milestoneFor(null, '2024-02-15'), null);
+});
+
+test('anniversaries stay on the date across leap years', () => {
+  assert.deepEqual(h.milestoneFor('2023-03-01', '2024-03-01'), { kind: 'years', n: 1 });
+  assert.equal(h.milestoneFor('2023-03-01', '2024-02-29'), null);
+});
+
+test('monthiversaries of the 31st fall on the last day of shorter months', () => {
+  assert.deepEqual(h.milestoneFor('2025-01-31', '2025-02-28'), { kind: 'months', n: 1 });
+  assert.deepEqual(h.milestoneFor('2025-01-31', '2025-04-30'), { kind: 'months', n: 3 });
+  assert.equal(h.milestoneFor('2025-01-31', '2025-03-30'), null);
 });
 
 test('milestone messages carry the right count', () => {
   assert.match(h.message('tr', 'milestoneDays', 500).title, /500 gün/);
   assert.match(h.message('tr', 'milestoneYears', 2).title, /2\. yıldönümünüz/);
+  assert.match(h.message('tr', 'milestoneMonths', 3).title, /3\. ay dönümünüz/);
   assert.match(h.message('en', 'milestoneYears', 1).title, /1st anniversary/);
   assert.match(h.message('en', 'milestoneYears', 2).title, /2nd anniversary/);
+  assert.match(h.message('en', 'milestoneMonths', 1).body, /1 month today/);
+});
+
+test('dayOf reads the date part of client ISO strings', () => {
+  assert.equal(h.dayOf('2026-11-20T18:30:00.000'), '2026-11-20');
+  assert.equal(h.dayOf('2026-11-20'), '2026-11-20');
+  assert.equal(h.dayOf(''), null);
+  assert.equal(h.dayOf(undefined), null);
+});
+
+test('localNow uses the member time zone, then the offset, then UTC', () => {
+  const now = Date.UTC(2026, 10, 16, 22, 30); // 16 Kasım 22:30 UTC
+  const zoned = { tz: { a: { name: 'Europe/Istanbul' }, b: { offsetMinutes: -300 } } };
+  assert.deepEqual(h.localNow(zoned, 'a', now), { day: '2026-11-17', hour: 1 });
+  assert.deepEqual(h.localNow(zoned, 'b', now), { day: '2026-11-16', hour: 17 });
+  assert.deepEqual(h.localNow({}, 'a', now), { day: '2026-11-16', hour: 22 });
+  assert.deepEqual(h.localNow({ tz: { a: { name: 'Not/AZone', offsetMinutes: 60 } } }, 'a', now), {
+    day: '2026-11-16',
+    hour: 23,
+  });
+});
+
+test('reminderFor fires the day before and on the day', () => {
+  assert.equal(h.reminderFor('2026-11-17', '2026-11-16'), 'tomorrow');
+  assert.equal(h.reminderFor('2026-11-16', '2026-11-16'), 'today');
+  assert.equal(h.reminderFor('2026-12-01', '2026-11-30'), 'tomorrow');
+  assert.equal(h.reminderFor('2026-11-18', '2026-11-16'), null);
+  assert.equal(h.reminderFor('2026-11-15', '2026-11-16'), null);
+  assert.equal(h.reminderFor(null, '2026-11-16'), null);
+});
+
+test('formatDay writes the date in the member language', () => {
+  assert.equal(h.formatDay('2026-11-20', 'tr'), '20 Kasım');
+  assert.equal(h.formatDay('2026-11-20', 'en'), 'November 20');
+});
+
+test('created item titles come from the right field, other collections are ignored', () => {
+  assert.equal(h.createdItemTitle('shopping', { name: 'Süt' }, 'tr'), 'Süt');
+  assert.equal(h.createdItemTitle('events', { title: 'Akşam yemeği' }, 'tr'), 'Akşam yemeği');
+  assert.equal(h.createdItemTitle('countdowns', { titleTr: 'Doğum günü', titleEn: 'Birthday' }, 'en'), 'Birthday');
+  assert.equal(h.createdItemTitle('countdowns', { titleTr: 'Doğum günü' }, 'en'), 'Doğum günü');
+  assert.equal(h.isNotifiedCollection('memories'), false);
+  assert.equal(h.isNotifiedCollection('answers'), false);
+  assert.equal(h.isNotifiedCollection('toString'), false);
+  assert.equal(h.isNotifiedCollection('bucket'), true);
+});
+
+test('isFreshItem skips items uploaded from before pairing or long ago', () => {
+  const now = Date.UTC(2026, 10, 16, 12, 0);
+  const pairedAt = now - 2 * 60 * 1000;
+  assert.equal(h.isFreshItem({ _order: now - 1000 }, pairedAt, now), true);
+  assert.equal(h.isFreshItem({ _order: now - 1000 }, null, now), true);
+  assert.equal(h.isFreshItem({ _order: now - 5 * 60 * 1000 }, pairedAt, now), false);
+  assert.equal(h.isFreshItem({ _order: now - 20 * 60 * 1000 }, null, now), false);
+  assert.equal(h.isFreshItem({}, null, now), false);
+});
+
+test('new item and reunion messages include who and what', () => {
+  assert.match(h.message('tr', 'shopping', 'Ayşe', 'Süt').title, /Ayşe alışveriş/);
+  assert.equal(h.message('tr', 'shopping', 'Ayşe', 'Süt').body, 'Süt');
+  assert.match(h.message('en', 'bucket', 'Berk', 'Paris').title, /Berk added a new dream/);
+  assert.equal(h.message('tr', 'reunionChanged', 'Ayşe', '20 Kasım', 'İzmir').body, '20 Kasım · İzmir');
+  assert.equal(h.message('en', 'reunionChanged', 'Ayşe', 'November 20', '').body, 'November 20');
+  assert.equal(h.message('tr', 'reunionTomorrow', '').body, 'Geri sayım bitmek üzere.');
+  assert.match(h.message('en', 'specialDayToday', 'Birthday').title, /Today: Birthday/);
 });

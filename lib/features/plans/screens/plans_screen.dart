@@ -283,89 +283,146 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
     );
   }
 
+  /// The reunion set on the home screen, while it is today or later.
+  DateTime? _upcomingReunion(DateTime? date) {
+    if (date == null) return null;
+    final now = DateTime.now();
+    return date.isBefore(DateTime(now.year, now.month, now.day)) ? null : date;
+  }
+
   Widget _buildCalendarTab(ThemeData theme, bool isDark) {
     final plansProvider = Provider.of<PlansProvider>(context);
     final events = plansProvider.events;
+    final user = Provider.of<AppStateProvider>(context).currentUser;
+    final reunion = _upcomingReunion(user.nextReunionDate);
+    final pinned = reunion == null ? 0 : 1;
 
-    if (events.isEmpty) {
+    if (events.isEmpty && reunion == null) {
       return _buildEmptyState(theme, Icons.event_note_rounded, _t.text('events_empty'));
     }
 
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-      itemCount: events.length,
+      itemCount: events.length + pinned,
       itemBuilder: (context, index) {
-        final event = events[index];
-        final dateStr = DateFormat('d MMMM yyyy, EEEE', _lang).format(event.date);
+        if (reunion != null && index == 0) {
+          final place = user.reunionLocation;
+          return _buildDateCard(
+            theme,
+            isDark,
+            date: reunion,
+            label: _t.text('next_reunion'),
+            title: place != null && place.isNotEmpty ? place : _t.text('reunion_default_place'),
+            dateText: '${DateFormat('d MMMM yyyy, EEEE', _lang).format(reunion)} · '
+                '${DateFormat.Hm(_lang).format(reunion)}',
+          );
+        }
 
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        '${event.date.day}',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      Text(
-                        DateFormat('MMM', _lang).format(event.date),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        event.title,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      if (event.description != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          event.description!,
-                          style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
-                        ),
-                      ],
-                      const SizedBox(height: 6),
-                      Text(
-                        dateStr,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.delete_outline_rounded, color: AppColors.textSecondaryOf(context), size: 20),
-                  onPressed: () => plansProvider.deleteEvent(event.id),
-                ),
-              ],
-            ),
+        final event = events[index - pinned];
+        return _buildDateCard(
+          theme,
+          isDark,
+          date: event.date,
+          title: event.title,
+          description: event.description,
+          dateText: DateFormat('d MMMM yyyy, EEEE', _lang).format(event.date),
+          trailing: IconButton(
+            icon: Icon(Icons.delete_outline_rounded, color: AppColors.textSecondaryOf(context), size: 20),
+            onPressed: () => plansProvider.deleteEvent(event.id),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildDateCard(
+    ThemeData theme,
+    bool isDark, {
+    required DateTime date,
+    required String title,
+    required String dateText,
+    String? label,
+    String? description,
+    Widget? trailing,
+  }) {
+    final labelColor = isDark ? AppColors.primaryLight : AppColors.primaryDark;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '${date.day}',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  Text(
+                    DateFormat('MMM', _lang).format(date),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (label != null) ...[
+                    Row(
+                      children: [
+                        Icon(Icons.flight_rounded, size: 14, color: labelColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          label,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: labelColor),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+                  Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  if (description != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Text(
+                    dateText,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (trailing != null) trailing,
+          ],
+        ),
+      ),
     );
   }
 

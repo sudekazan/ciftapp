@@ -5,11 +5,14 @@
  *
  * - rcWebhook: RevenueCat olaylarını alır, couples/{id}.premiumUntil alanını
  *   günceller → "1 üyelik = 2 kişi" (partner de premium olur).
- * - onCoupleWritten: üyelik değişince çift premium'unu yeniden hesaplar ve
- *   "Seni düşünüyorum" sinyalini partnere push olarak gönderir.
+ * - onCoupleWritten: üyelik değişince çift premium'unu yeniden hesaplar;
+ *   "Seni düşünüyorum" sinyalini ve buluşma tarihi değişikliğini partnere bildirir.
  * - onAnswerWritten / onMemoryCreated / onNoteCreated: partnere bildirim.
+ * - onItemCreated: plan, görev, alışveriş, hayal, özel gün ve izleme listesine
+ *   yeni ekleneni partnere bildirir.
  * - notifyUnlockedNotes: kilidi açılan zaman kapsüllerini saatlik bildirir.
- * - notifyMilestones: her 500 günde ve her yıldönümünde çifte kutlama bildirimi gönderir.
+ * - notifyReminders: her üyeye kendi saatiyle sabah 9'da buluşma ve özel gün
+ *   hatırlatması (bir gün önce + o gün), yıldönümü / ay dönümü / 500 gün kutlaması.
  * - cleanupDeletedUser: Auth kullanıcısı silinince artık verileri temizler.
  *
  * Gerekli gizli anahtarlar (firebase functions:secrets:set ...):
@@ -114,7 +117,11 @@ exports.rcWebhook = onRequest({ secrets: [RC_WEBHOOK_AUTH, RC_SECRET_KEY] }, asy
 // Push bildirimleri
 // ---------------------------------------------------------------------------
 
-async function sendToMember(couple, uid, payload, data = {}) {
+/**
+ * [collapseId] verilirse aynı kimlikli yeni bildirim öncekinin yerini alır
+ * (art arda eklenen 10 alışveriş ürünü bildirim merkezinde tek satır kalır).
+ */
+async function sendToMember(couple, uid, payload, data = {}, collapseId = null) {
   const token = couple.tokens && couple.tokens[uid];
   if (!token) return;
   try {
@@ -122,8 +129,14 @@ async function sendToMember(couple, uid, payload, data = {}) {
       token,
       notification: payload,
       data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)])),
-      apns: { payload: { aps: { sound: 'default' } } },
-      android: { priority: 'high', notification: { sound: 'default' } },
+      apns: {
+        headers: collapseId ? { 'apns-collapse-id': collapseId } : {},
+        payload: { aps: { sound: 'default' } },
+      },
+      android: {
+        priority: 'high',
+        notification: collapseId ? { sound: 'default', tag: collapseId } : { sound: 'default' },
+      },
     });
   } catch (e) {
     logger.warn('push failed', { uid, code: e.code });
@@ -133,6 +146,10 @@ async function sendToMember(couple, uid, payload, data = {}) {
 async function loadCouple(coupleId) {
   const snap = await db.doc(`couples/${coupleId}`).get();
   return snap.exists ? snap.data() : null;
+}
+
+function pairedAtMs(couple) {
+  return couple.pairedAt && couple.pairedAt.toMillis ? couple.pairedAt.toMillis() : null;
 }
 
 exports.onCoupleWritten = onDocumentWritten('couples/{coupleId}', async (event) => {
@@ -156,6 +173,47 @@ exports.onCoupleWritten = onDocumentWritten('couples/{coupleId}', async (event) 
       });
     }
   }
+
+  // Buluşma tarihi ya da yeri değişti: değiştirene değil partnerine bildir.
+  const reunionDay = h.dayOf(after.reunionDate);
+  const changedBy = after.reunionUpdatedBy;
+  const reunionChanged =
+    before &&
+    (before.reunionDate !== after.reunionDate || (before.reunionLocation || '') !== (after.reunionLocation || ''));
+  if (reunionChanged && reunionDay && changedBy) {
+    const partner = h.partnerOf(after, changedBy);
+    if (partner) {
+      const lang = h.langOf(after, partner);
+      const name = h.nameOf(after, changedBy) || 'Partner';
+      await sendToMember(
+        after,
+        partner,
+        h.message(lang, 'reunionChanged', name, h.formatDay(reunionDay, lang), after.reunionLocation),
+        { type: 'reunion' },
+        `${event.params.coupleId}-reunion`,
+      );
+    }
+  }
+});
+
+exports.onItemCreated = onDocumentCreated('couples/{coupleId}/{collection}/{itemId}', async (event) => {
+  const { coupleId, collection, itemId } = event.params;
+  if (!h.isNotifiedCollection(collection)) return;
+  const item = event.data && event.data.data();
+  if (!item || !item.authorId) return;
+  const couple = await loadCouple(coupleId);
+  if (!couple || !h.isFreshItem(item, pairedAtMs(couple))) return;
+  const partner = h.partnerOf(couple, item.authorId);
+  if (!partner) return;
+  const lang = h.langOf(couple, partner);
+  const name = h.nameOf(couple, item.authorId) || 'Partner';
+  await sendToMember(
+    couple,
+    partner,
+    h.message(lang, collection, name, h.createdItemTitle(collection, item, lang)),
+    { type: collection, itemId },
+    `${coupleId}-${collection}`,
+  );
 });
 
 exports.onAnswerWritten = onDocumentWritten('couples/{coupleId}/answers/{questionId}', async (event) => {
@@ -181,7 +239,7 @@ exports.onMemoryCreated = onDocumentCreated('couples/{coupleId}/memories/{memory
   const memory = event.data && event.data.data();
   if (!memory || !memory.authorId) return;
   const couple = await loadCouple(event.params.coupleId);
-  if (!couple) return;
+  if (!couple || !h.isFreshItem(memory, pairedAtMs(couple))) return;
   const partner = h.partnerOf(couple, memory.authorId);
   if (!partner) return;
   const name = h.nameOf(couple, memory.authorId) || 'Partner';
@@ -195,7 +253,7 @@ exports.onNoteCreated = onDocumentCreated('couples/{coupleId}/notes/{noteId}', a
   const note = event.data && event.data.data();
   if (!note || !note.authorId) return;
   const couple = await loadCouple(event.params.coupleId);
-  if (!couple) return;
+  if (!couple || !h.isFreshItem(note, pairedAtMs(couple))) return;
   const partner = h.partnerOf(couple, note.authorId);
   if (!partner) return;
   const name = h.nameOf(couple, note.authorId) || note.senderName || 'Partner';
@@ -234,32 +292,52 @@ exports.notifyUnlockedNotes = onSchedule('every 60 minutes', async () => {
   await stateRef.set({ lastRunMs: now });
 });
 
+const REMINDER_HOUR = 9;
+const MILESTONE_KEYS = { years: 'milestoneYears', days: 'milestoneDays', months: 'milestoneMonths' };
+
 /**
- * Her gün bir kez: ilişki başlangıcından bu yana geçen gün sayısı bir
- * kilometre taşına denk gelen (her 500 gün, her yıldönümü) eşleşmiş
- * çiftlere kutlama bildirimi gönderir. `lastMilestoneNotifiedDays` tekrar
- * çalışmada aynı günün ikinci kez bildirilmesini önler.
+ * Saat başı çalışır; yerel saati 9 olan her üyeye o günün bildirimlerini
+ * gönderir: buluşma ve özel gün (sayaç) hatırlatması bir gün önce ve o gün,
+ * eşleşmiş çiftlere yıldönümü / 500 gün / ay dönümü kutlaması.
+ * `remindedDay.{uid}` aynı günün tekrar gönderilmesini önler.
  */
-exports.notifyMilestones = onSchedule('every 24 hours', async () => {
+exports.notifyReminders = onSchedule({ schedule: '0 * * * *', timeZone: 'UTC' }, async () => {
   const now = Date.now();
   const couples = await db.collection('couples').get();
   for (const doc of couples.docs) {
     const couple = doc.data();
-    if (!Array.isArray(couple.memberIds) || couple.memberIds.length !== 2) continue;
-    const startMs = Date.parse(couple.startDate);
-    if (!Number.isFinite(startMs)) continue;
+    const members = Array.isArray(couple.memberIds) ? couple.memberIds : [];
+    const reminded = couple.remindedDay || {};
+    const due = members
+      .map((uid) => ({ uid, ...h.localNow(couple, uid, now) }))
+      .filter((m) => m.hour === REMINDER_HOUR && reminded[m.uid] !== m.day);
+    if (due.length === 0) continue;
 
-    const days = Math.floor((now - startMs) / (24 * 60 * 60 * 1000));
-    const milestone = h.milestoneFor(days);
-    if (!milestone || couple.lastMilestoneNotifiedDays === days) continue;
+    const countdowns = (await doc.ref.collection('countdowns').get()).docs.map((d) => d.data());
+    for (const { uid, day } of due) {
+      const lang = h.langOf(couple, uid);
+      const messages = [];
 
-    for (const uid of couple.memberIds) {
-      const key = milestone.kind === 'years' ? 'milestoneYears' : 'milestoneDays';
-      await sendToMember(couple, uid, h.message(h.langOf(couple, uid), key, milestone.n), {
-        type: 'milestone',
-      });
+      const milestone = members.length === 2 ? h.milestoneFor(h.dayOf(couple.startDate), day) : null;
+      if (milestone) messages.push(h.message(lang, MILESTONE_KEYS[milestone.kind], milestone.n));
+
+      const reunion = h.reminderFor(h.dayOf(couple.reunionDate), day);
+      if (reunion) {
+        messages.push(h.message(lang, reunion === 'today' ? 'reunionToday' : 'reunionTomorrow', couple.reunionLocation));
+      }
+
+      for (const c of countdowns) {
+        const when = h.reminderFor(h.dayOf(c.targetDate), day);
+        if (!when) continue;
+        const title = h.createdItemTitle('countdowns', c, lang);
+        messages.push(h.message(lang, when === 'today' ? 'specialDayToday' : 'specialDayTomorrow', title));
+      }
+
+      for (const msg of messages) {
+        await sendToMember(couple, uid, msg, { type: 'reminder' });
+      }
+      await doc.ref.update({ [`remindedDay.${uid}`]: day });
     }
-    await doc.ref.update({ lastMilestoneNotifiedDays: days });
   }
 });
 

@@ -606,7 +606,13 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       reunionLocation: location,
     );
     notifyListeners();
-    _pushCoupleFields({'reunionDate': date.toIso8601String(), 'reunionLocation': location});
+    final uid = _sync.currentUid;
+    _pushCoupleFields({
+      'reunionDate': date.toIso8601String(),
+      'reunionLocation': location,
+      // The backend notifies the other partner about the change.
+      if (uid != null) 'reunionUpdatedBy': uid,
+    });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ciftapp_reunion_date', date.toIso8601String());
     await prefs.setString('ciftapp_reunion_loc', location);
