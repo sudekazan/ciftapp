@@ -43,7 +43,8 @@ class AccountProviderButtons extends StatelessWidget {
           else
             OutlinedButton.icon(
               onPressed: busy ? null : () => onPressed(provider),
-              icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
+              // Official Google "G" mark (unmodified, per Google branding rules).
+              icon: Image.asset('assets/icon/google_g.png', height: 18),
               label: Text(l10n.text('account_with_google')),
             ),
           const SizedBox(height: 8),

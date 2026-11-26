@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -22,7 +23,21 @@ class AccountService {
   AccountService._();
   static final AccountService instance = AccountService._();
 
+  static const _googleConfig = MethodChannel('yanyana/google_config');
+
   bool _googleInitialized = false;
+  bool _androidHasWebClientId = false;
+
+  /// Reads whether google-services.json carries the web OAuth client that
+  /// Google sign-in needs on Android. Call once after Firebase starts.
+  Future<void> init() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      _androidHasWebClientId = await _googleConfig.invokeMethod<bool>('hasWebClientId') ?? false;
+    } catch (e) {
+      debugPrint('AccountService: google config error: $e');
+    }
+  }
 
   static String _providerId(AccountProvider p) => p == AccountProvider.apple ? 'apple.com' : 'google.com';
 
@@ -34,7 +49,7 @@ class AccountService {
   bool get isGoogleAvailable {
     if (Firebase.apps.isEmpty || kIsWeb) return false;
     final options = Firebase.app().options;
-    return Platform.isIOS ? options.iosClientId != null : options.androidClientId != null;
+    return Platform.isIOS ? options.iosClientId != null : _androidHasWebClientId;
   }
 
   List<AccountProvider> get availableProviders => [

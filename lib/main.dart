@@ -21,6 +21,7 @@ import 'core/providers/dreams_provider.dart';
 import 'core/providers/memories_provider.dart';
 import 'core/providers/plans_provider.dart';
 import 'core/providers/together_provider.dart';
+import 'core/services/account_service.dart';
 import 'core/services/couple_data_store.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/purchase_service.dart';
@@ -44,6 +45,7 @@ void main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     debugPrint('Firebase initialized successfully.');
+    await AccountService.instance.init();
 
     // App Check: only genuine app builds can reach Firestore/Storage once
     // enforcement is enabled in the console. Debug builds print a debug token

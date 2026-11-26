@@ -56,13 +56,14 @@ class DefaultFirebaseOptions {
     projectId: 'yanyana-8d7ce',
     storageBucket: 'yanyana-8d7ce.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAhLchopGur55pkUfiktFjfnC4g8M_GI0o',
     appId: '1:39799298832:ios:50d243a0e7907dfe10a395',
     messagingSenderId: '39799298832',
     projectId: 'yanyana-8d7ce',
     storageBucket: 'yanyana-8d7ce.firebasestorage.app',
+    androidClientId: '39799298832-j05nti1jtrppp7r98mmiirutqhpsqlvl.apps.googleusercontent.com',
+    iosClientId: '39799298832-b7o249q2okrbkrbj6mh8g908hkl4m3cl.apps.googleusercontent.com',
     iosBundleId: 'com.sudekazan.yanyana',
   );
 }
