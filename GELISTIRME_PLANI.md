@@ -1,10 +1,25 @@
 # Yanyana — Geliştirme Planı
 
 Bu plan, 2026-11-04 tarihli detaylı analizin (giriş yöntemleri, premium, gelir takibi,
-güvenlik, hatalar) sonucunda çıkarıldı. Henüz hiçbir madde uygulanmadı — bu bir öncelik
-listesi ve karar öncesi gereksinim dokümanıdır. Her madde, uygularken ayrı ayrı
+güvenlik, hatalar) sonucunda çıkarıldı. Her madde, uygularken ayrı ayrı
 konuşulup onaylanacak (yeni paket / mimari değişiklik gerektirenler CLAUDE.md kuralına göre
 gerekçeyle önerilecek).
+
+## Durum (2026-11-16)
+
+| # | Madde | Durum |
+|---|-------|-------|
+| 1 | `aps-environment` kontrolü | Açık — TestFlight'ta gerçek bildirim testi yapılmadı |
+| 2 | Google ile giriş kurulumu | Devam ediyor (ayrı oturumda) |
+| 3 | Hesap yedekleme hatırlatması | Yapıldı (`86fa2c1`) |
+| 4 | Satın alma olayına tutar/para birimi | Yapıldı (`5d96eac`) |
+| 5 | Mağaza kontrol listesi | Açık — `MAGAZA_KONTROL_LISTESI.md`'deki 27 maddenin hiçbiri işaretli değil |
+| 6 | Fiyat değerlendirmesi | Açık — mağazadaki gerçek fiyatlar bekleniyor |
+| 7 | Yıldönümü / özel gün bildirimi | Yapıldı ve yayında (`6bc4bcc`, `2b2353b`): yıldönümü, ay dönümü, 500 gün, buluşma ve özel gün hatırlatması |
+| 8 | Anıyı görsel kart olarak paylaşma | Yapıldı (`5460248`) |
+| 9 | Soru paketi içeriği | Yapıldı (`ba21d6c`): havuz 50 soru, iki yeni premium paket |
+| 10 | iOS ana ekran widget'ı | Kısmen (`d6cc872`, `ae913ba`): gün sayacı widget'ı var; kilit ekranı ve "seni düşünüyorum" butonu yok |
+| P3 | Arayüz sıkılaştırma | Başlanmadı |
 
 Öncelik sırası: önce kullanıcıyı sessizce kaybettiren şeyler (P0), sonra geliri etkileyenler
 (P1), sonra ilgiyi artıracak özellik/revizyonlar (P2), en sonda görsel iyileştirme (P3) —
@@ -108,6 +123,6 @@ isteğinle kalkıyor, ama her ekran değişikliği ayrı PR/onay ile gidecek.
 
 ## Sırada ne var
 
-Bu plandaki maddelerden hangisiyle başlamak istersin? Önerim P0'daki üç madde
-(özellikle Google girişi ve bildirim kontrolü) — ikisi de kullanıcıyı sessizce
-kaybettiriyor ve düzeltmesi görece hızlı.
+Google girişi bittikten sonra sıradaki öneri: bir TestFlight derlemesiyle iki cihaz
+arasında gerçek bildirim testi (madde 1), ardından mağaza kontrol listesinin konsollardan
+doğrulanıp işaretlenmesi (madde 5).

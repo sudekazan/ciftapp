@@ -9,6 +9,6 @@
 - [x] Buluşma tarihi Planlar > Takvim sekmesinin en üstünde görünüyor.
 
 ## Senin yapman gerekenler
-- [ ] `firebase deploy --only functions` — CLI `notifyMilestones` fonksiyonunu silmek isteyecek, onayla (yerini `notifyReminders` aldı).
+- [x] `firebase deploy --only functions --project yanyana-8d7ce` (2026-11-16). `notifyMilestones` hiç yayınlanmamıştı, silinecek bir şey yoktu.
 - [ ] Yayından sonra iki cihazla dene: alışveriş ekle, buluşma tarihini değiştir → partnere bildirim gelmeli.
 - [ ] Buluşma değişikliği bildirimi yalnızca yeni uygulama sürümünden yapılan değişikliklerde gider (eski sürüm "kim değiştirdi" alanını yazmıyor).
