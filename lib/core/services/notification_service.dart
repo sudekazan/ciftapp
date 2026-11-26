@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -73,6 +75,37 @@ class NotificationService {
     }
   }
 
+  /// Current system permission, or `null` when Firebase is unavailable.
+  Future<AuthorizationStatus?> permissionStatus() async {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      final settings = await FirebaseMessaging.instance.getNotificationSettings();
+      return settings.authorizationStatus;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const _settingsChannel = MethodChannel('yanyana/settings');
+
+  /// Opens this app's notification settings (the system prompt cannot be
+  /// shown again once it was denied).
+  Future<void> openSystemSettings() async {
+    try {
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        // The app's page in Settings, which holds its Notifications switch.
+        await launchUrl(Uri.parse('app-settings:'));
+        return;
+      }
+      await _settingsChannel.invokeMethod('openNotificationSettings');
+    } catch (e) {
+      debugPrint('NotificationService: openSystemSettings error: $e');
+    }
+  }
+
+  /// Fetches the token again, e.g. after permission was turned on in Settings.
+  Future<void> refreshToken() => _refreshToken();
+
   Future<void> init() async {
     if (Firebase.apps.isEmpty) {
       debugPrint('NotificationService: Firebase not initialized, skipping.');
@@ -87,6 +120,13 @@ class NotificationService {
       // The permission prompt is NOT shown here: it is requested after pairing
       // with an explanation (see requestPermission), which gets far fewer denials.
       await _refreshToken();
+
+      // iOS hides pushes while the app is open unless asked to show them.
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
 
       // Listen for token refreshes
       // ignore: deprecated_member_use

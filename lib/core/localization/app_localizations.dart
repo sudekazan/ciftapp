@@ -120,6 +120,9 @@ class AppLocalizations {
       'notif_prompt_body': 'Partnerin seni düşündüğünde, günün sorusunu cevapladığında veya yeni bir anı eklediğinde sana haber verelim.',
       'notif_prompt_allow': 'Bildirimlere İzin Ver',
       'notif_prompt_later': 'Şimdi Değil',
+      'notif_settings_title': 'Bildirimler',
+      'notif_status_on': 'Açık',
+      'notif_status_off': 'Kapalı. Açmak için dokun',
 
       // Dreams & Love Capsules
       'dreams_tab_bucket': 'Hayal Listesi ✈️',
@@ -612,6 +615,9 @@ class AppLocalizations {
       'notif_prompt_body': 'We will let you know when your partner is thinking of you, answers the daily question or adds a new memory.',
       'notif_prompt_allow': 'Allow Notifications',
       'notif_prompt_later': 'Not Now',
+      'notif_settings_title': 'Notifications',
+      'notif_status_on': 'On',
+      'notif_status_off': 'Off. Tap to turn on',
 
       // Dreams & Love Capsules
       'dreams_tab_bucket': 'Bucket List ✈️',

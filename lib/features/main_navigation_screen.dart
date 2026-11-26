@@ -1,3 +1,5 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,10 +41,33 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    // Android does not show a push while the app is open (iOS does, see
+    // NotificationService.init), so show it inside the app instead.
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      NotificationService.instance.onMessageReceived = _showForegroundMessage;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _firstFrameDone = true;
       _maybeStartPairingPrompts();
     });
+  }
+
+  @override
+  void dispose() {
+    if (NotificationService.instance.onMessageReceived == _showForegroundMessage) {
+      NotificationService.instance.onMessageReceived = null;
+    }
+    super.dispose();
+  }
+
+  void _showForegroundMessage(RemoteMessage message) {
+    final n = message.notification;
+    if (!mounted || n == null) return;
+    final text = [n.title, n.body].whereType<String>().where((t) => t.isNotEmpty).join('\n');
+    if (text.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+    );
   }
 
   @override

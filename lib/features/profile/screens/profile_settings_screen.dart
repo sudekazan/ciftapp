@@ -15,6 +15,7 @@ import '../../../core/premium/premium_gate.dart';
 import 'mode_switch_sheet.dart';
 import 'privacy_policy_sheet.dart';
 import '../widgets/account_backup_card.dart';
+import '../widgets/notification_settings_tile.dart';
 
 class ProfileSettingsScreen extends StatelessWidget {
   const ProfileSettingsScreen({super.key});
@@ -394,6 +395,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                   value: appState.isDarkMode,
                   onChanged: (_) => appState.toggleTheme(),
                 ),
+                const NotificationSettingsTile(),
               ],
             ),
           ),
