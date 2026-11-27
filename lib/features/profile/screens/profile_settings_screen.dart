@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_links.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/relationship_mode.dart';
 import '../../../core/providers/app_state_provider.dart';
@@ -10,12 +12,15 @@ import '../../../core/providers/dreams_provider.dart';
 import '../../../core/providers/memories_provider.dart';
 import '../../../core/providers/plans_provider.dart';
 import '../../../core/providers/together_provider.dart';
+import '../../../core/services/account_service.dart';
 import '../../auth/screens/pairing_screen.dart';
 import '../../../core/premium/premium_gate.dart';
 import 'mode_switch_sheet.dart';
 import 'privacy_policy_sheet.dart';
 import '../widgets/account_backup_card.dart';
 import '../widgets/notification_settings_tile.dart';
+import '../widgets/profile_avatar.dart';
+import '../../memories/widgets/export_memories.dart';
 
 class ProfileSettingsScreen extends StatelessWidget {
   const ProfileSettingsScreen({super.key});
@@ -78,6 +83,44 @@ class ProfileSettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _pickBirthday(BuildContext context, DateTime? current) async {
+    final appState = Provider.of<AppStateProvider>(context, listen: false);
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? DateTime(now.year - 25, now.month, now.day),
+      firstDate: DateTime(1920),
+      lastDate: now,
+    );
+    if (picked != null) await appState.setMyBirthday(picked);
+  }
+
+  /// Opens the mail app with the app version in the subject line.
+  Future<void> _contactSupport(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    var version = '';
+    try {
+      final info = await PackageInfo.fromPlatform();
+      version = 'v${info.version} (${info.buildNumber})';
+    } catch (_) {}
+    final uri = Uri(
+      scheme: 'mailto',
+      path: AppLinks.supportEmail,
+      // Uri encodes spaces as '+', which some mail apps show literally.
+      query: 'subject=${Uri.encodeComponent(l10n.textf('support_email_subject', {'version': version}).trim())}',
+    );
+    var ok = false;
+    try {
+      ok = await launchUrl(uri);
+    } catch (_) {}
+    if (!ok) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(l10n.textf('support_email_failed', {'email': AppLinks.supportEmail})),
+      ));
+    }
+  }
+
   void _showDeleteAccountDialog(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final appState = Provider.of<AppStateProvider>(context, listen: false);
@@ -109,7 +152,19 @@ class ProfileSettingsScreen extends StatelessWidget {
                       final dreams = Provider.of<DreamsProvider>(context, listen: false);
                       final plans = Provider.of<PlansProvider>(context, listen: false);
                       final together = Provider.of<TogetherProvider>(context, listen: false);
-                      await appState.deleteAccount();
+                      final result = await appState.deleteAccount(
+                        reauthenticate: AccountService.instance.prepareForDeletion,
+                      );
+                      if (result == DeleteAccountResult.cancelled || result == DeleteAccountResult.failed) {
+                        // Nothing was deleted: let the user try again.
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        messenger.showSnackBar(SnackBar(
+                          content: Text(l10n.text(result == DeleteAccountResult.cancelled
+                              ? 'delete_account_cancelled'
+                              : 'delete_account_failed')),
+                        ));
+                        return;
+                      }
                       await memories.clearAll();
                       await together.clearAll();
                       await dreams.clearAll();
@@ -118,7 +173,9 @@ class ProfileSettingsScreen extends StatelessWidget {
                       nav.popUntil((route) => route.isFirst);
                       messenger.showSnackBar(
                         SnackBar(
-                          content: Text(l10n.text('delete_account_done')),
+                          content: Text(l10n.text(result == DeleteAccountResult.deleted
+                              ? 'delete_account_done'
+                              : 'delete_account_partial')),
                           backgroundColor: Colors.redAccent,
                         ),
                       );
@@ -144,7 +201,19 @@ class ProfileSettingsScreen extends StatelessWidget {
           title: Text(l10n.text('unpair_title')),
           content: isWorking
               ? const SizedBox(height: 64, child: Center(child: CircularProgressIndicator()))
-              : Text(l10n.text('unpair_warning')),
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.text('unpair_warning')),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => exportMemoriesPdf(ctx),
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      label: Text(l10n.text('export_pdf_before_leaving')),
+                    ),
+                  ],
+                ),
           actions: isWorking
               ? null
               : [
@@ -157,9 +226,17 @@ class ProfileSettingsScreen extends StatelessWidget {
                     onPressed: () async {
                       setDialogState(() => isWorking = true);
                       final messenger = ScaffoldMessenger.of(context);
-                      await appState.unpairCouple();
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      messenger.showSnackBar(SnackBar(content: Text(l10n.text('unpair_done'))));
+                      try {
+                        await appState.unpairCouple();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        messenger.showSnackBar(SnackBar(content: Text(l10n.text('unpair_done'))));
+                      } catch (_) {
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        messenger.showSnackBar(SnackBar(
+                          content: Text(l10n.text('unpair_failed')),
+                          backgroundColor: Colors.redAccent,
+                        ));
+                      }
                     },
                     child: Text(l10n.text('unpair_btn')),
                   ),
@@ -189,19 +266,13 @@ class ProfileSettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.all(18),
               child: Row(
                 children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: const BoxDecoration(
-                      gradient: AppColors.heartGradient,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        user.name.isNotEmpty ? user.name[0] : 'S',
-                        style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-                      ),
-                    ),
+                  // Tap to choose a profile photo (the partner sees it too).
+                  ProfileAvatar(
+                    name: user.name,
+                    photoUrl: appState.myPhotoUrl,
+                    size: 60,
+                    showEditBadge: true,
+                    onTap: () => ProfilePhotoPicker.show(context),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -290,7 +361,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                         Text(
                           user.isPremium
                               ? (appState.isPremiumFromPartner
-                                  ? l10n.textf('subscription_from_partner', {'name': user.partnerName ?? 'Partner'})
+                                  ? l10n.textf('subscription_from_partner', {'name': user.partnerName ?? l10n.text('partner_fallback')})
                                   : l10n.text('premium_feat_couple_desc'))
                               : l10n.text('premium_subtitle'),
                           style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12),
@@ -321,12 +392,28 @@ class ProfileSettingsScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  leading: const Icon(Icons.cake_outlined, color: AppColors.primary),
+                  title: Text(l10n.text('profile_birthday')),
+                  subtitle: Text(appState.myBirthday == null
+                      ? l10n.text('profile_birthday_empty')
+                      : DateFormat('d MMMM yyyy', appState.currentLanguage).format(appState.myBirthday!)),
+                  trailing: appState.myBirthday == null
+                      ? const Icon(Icons.chevron_right_rounded)
+                      : IconButton(
+                          tooltip: l10n.text('profile_birthday_remove'),
+                          icon: const Icon(Icons.close_rounded, size: 20),
+                          onPressed: () => appState.setMyBirthday(null),
+                        ),
+                  onTap: () => _pickBirthday(context, appState.myBirthday),
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.favorite_outline_rounded, color: AppColors.primary),
                   title: Text(l10n.text('partner_pairing')),
                   // A paired user's own invite code is no longer valid: show the partner instead.
                   subtitle: Text(user.isPaired
                       ? [
-                          l10n.textf('paired_with', {'name': user.partnerName ?? 'Partner'}),
+                          l10n.textf('paired_with', {'name': user.partnerName ?? l10n.text('partner_fallback')}),
                           if (appState.pairedSince case final since?)
                             l10n.textf('paired_since', {
                               'date': DateFormat('d MMMM yyyy', appState.currentLanguage).format(since),
@@ -420,6 +507,29 @@ class ProfileSettingsScreen extends StatelessWidget {
                       builder: (_) => const SizedBox(height: 500, child: PrivacyPolicySheet()),
                     );
                   },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.description_outlined, color: AppColors.textSecondaryOf(context)),
+                  title: Text(l10n.text('terms_of_use')),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+                  onTap: () => AppLinks.open(context, AppLinks.termsOfUse),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.support_agent_rounded, color: AppColors.textSecondaryOf(context)),
+                  title: Text(l10n.text('support_feedback')),
+                  subtitle: Text(l10n.text('support_feedback_sub'), style: const TextStyle(fontSize: 12)),
+                  trailing: const Icon(Icons.mail_outline_rounded, size: 20),
+                  onTap: () => _contactSupport(context),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.picture_as_pdf_outlined, color: AppColors.textSecondaryOf(context)),
+                  title: Text(l10n.text('export_pdf_tile')),
+                  subtitle: Text(l10n.text('export_pdf_tile_sub'), style: const TextStyle(fontSize: 12)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => exportMemoriesPdf(context),
                 ),
                 if (user.isPaired) ...[
                   const Divider(height: 1),

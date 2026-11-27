@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/memory_item.dart';
+import 'memory_photo.dart';
 
 /// A fixed-size (story aspect ratio), shareable card for one memory: photo,
 /// title, date and a small brand watermark. Captured to a PNG by the caller
@@ -31,10 +31,7 @@ class MemoryShareCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (photo != null)
-              Image(
-                image: photo.startsWith('http') ? NetworkImage(photo) as ImageProvider : FileImage(File(photo)),
-                fit: BoxFit.cover,
-              )
+              MemoryPhoto(photo)
             else
               const DecoratedBox(decoration: BoxDecoration(gradient: AppColors.primaryGradient)),
 

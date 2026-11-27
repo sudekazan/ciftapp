@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -47,6 +48,18 @@ class MemoriesProvider extends ChangeNotifier with CoupleBoundProvider {
   List<CountdownEvent> get countdowns => _countdowns.items;
   bool get isLoaded => _isLoaded;
 
+  /// Memories of earlier years on today's month and day ("1 year ago today"),
+  /// most recent year first. 29 February shows on 28 February in other years.
+  List<MemoryItem> onThisDay([DateTime? now]) {
+    final today = now ?? DateTime.now();
+    final leap = DateTime(today.year, 3, 0).day == 29;
+    bool matches(DateTime d) =>
+        (d.month == today.month && d.day == today.day) ||
+        (!leap && today.month == 2 && today.day == 28 && d.month == 2 && d.day == 29);
+    return memories.where((m) => m.date.year < today.year && matches(m.date)).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+  }
+
   /// Couple space new photos should be uploaded to.
   String? get coupleId => _memories.coupleId;
 
@@ -70,38 +83,56 @@ class MemoriesProvider extends ChangeNotifier with CoupleBoundProvider {
 
   @override
   void onCoupleBound(String? coupleId) {
-    if (coupleId != null) _syncLocalPhotosToCloud(coupleId);
+    if (coupleId != null) unawaited(retryPendingUploads());
   }
 
-  /// Uploads photos that only exist on this device so the partner can see them.
-  Future<void> _syncLocalPhotosToCloud(String coupleId) async {
-    if (Firebase.apps.isEmpty) return;
+  bool _syncing = false;
+
+  /// Whether some photos of [memory] exist only on the author's device.
+  bool hasPendingUpload(MemoryItem memory) => memory.imageUrls.any((u) => !u.startsWith('http'));
+
+  /// Uploads photos that only exist on this device so the partner can see
+  /// them, and copies this user's photos that still live in another couple
+  /// space (the own space from before pairing) into the current one, so they
+  /// survive when that space is deleted. Safe to call often (app resume).
+  Future<void> retryPendingUploads() async {
+    final coupleId = _memories.coupleId;
+    if (coupleId == null || Firebase.apps.isEmpty || _syncing) return;
+    _syncing = true;
     try {
+      final myUid = dataStore.currentUid;
       for (final memory in _memories.items) {
-        if (memory.imageUrls.every((u) => u.startsWith('http'))) continue;
+        final mine = _memories.authorOf(memory.id) == null || _memories.authorOf(memory.id) == myUid;
+        if (!mine) continue;
         final updatedUrls = <String>[];
+        final uploadedLocal = <String>[];
         var changed = false;
         for (final url in memory.imageUrls) {
+          String? replacement;
           if (!url.startsWith('http')) {
             final file = File(PhotoStorage.resolveSync(url));
             if (await file.exists()) {
-              final cloudUrl = await PhotoStorage.uploadToCloud(file, coupleId);
-              if (cloudUrl != null) {
-                updatedUrls.add(cloudUrl);
-                changed = true;
-                continue;
-              }
+              replacement = await PhotoStorage.uploadToCloud(file, coupleId);
+              if (replacement != null) uploadedLocal.add(url);
             }
+          } else if (!PhotoStorage.isInCouple(url, coupleId)) {
+            replacement = await PhotoStorage.copyToCouple(url, coupleId);
           }
-          updatedUrls.add(url);
+          if (replacement != null) changed = true;
+          updatedUrls.add(replacement ?? url);
         }
         if (changed && _memories.coupleId == coupleId) {
           final latest = _memories.byId(memory.id);
           if (latest != null) _memories.put(latest.copyWith(imageUrls: updatedUrls));
+          for (final path in uploadedLocal) {
+            await PhotoStorage.deleteUploadedLocal(path);
+          }
         }
       }
     } catch (e) {
       debugPrint('MemoriesProvider: Cloud photo sync error: $e');
+    } finally {
+      _syncing = false;
     }
   }
 
@@ -136,6 +167,16 @@ class MemoriesProvider extends ChangeNotifier with CoupleBoundProvider {
     ));
   }
 
+  /// Replaces an edited memory; photos removed from it are deleted.
+  void updateMemory(MemoryItem memory) {
+    final previous = _memories.byId(memory.id);
+    if (previous != null) {
+      final removed = previous.imageUrls.where((u) => !memory.imageUrls.contains(u));
+      if (removed.isNotEmpty) PhotoStorage.delete(removed);
+    }
+    _memories.put(memory);
+  }
+
   void deleteMemory(String id) {
     final memory = _memories.byId(id);
     if (memory != null) PhotoStorage.delete(memory.imageUrls);
@@ -154,6 +195,7 @@ class MemoriesProvider extends ChangeNotifier with CoupleBoundProvider {
     String icon = 'heart',
     bool isAnniversary = false,
   }) {
+    // Yearly days are stored once and repeat every year (CountdownEvent.nextOccurrence).
     _countdowns.put(CountdownEvent(
       id: const Uuid().v4(),
       titleTr: titleTr,
@@ -164,7 +206,10 @@ class MemoriesProvider extends ChangeNotifier with CoupleBoundProvider {
     ));
   }
 
-  void deleteCountdown(String id) => _countdowns.remove(id);
+  /// Removes a special day and returns it so the removal can be undone.
+  CountdownEvent? deleteCountdown(String id) => _countdowns.remove(id);
+
+  void restoreCountdown(CountdownEvent item) => _countdowns.put(item);
 
   @override
   void dispose() {

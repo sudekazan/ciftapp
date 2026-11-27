@@ -47,9 +47,9 @@ class PhotoStorage {
   }
 
   /// Uploads a local file into the couple's shared folder
-  /// (`couples/{coupleId}/memories/`, readable by both partners).
+  /// (`couples/{coupleId}/{folder}/`, readable by both partners).
   /// Returns the cloud download URL (https://...) or null if upload fails.
-  static Future<String?> uploadToCloud(File file, String coupleId) async {
+  static Future<String?> uploadToCloud(File file, String coupleId, {String folder = 'memories'}) async {
     if (Firebase.apps.isEmpty) return null;
     try {
       await _ensureAuth();
@@ -60,7 +60,7 @@ class PhotoStorage {
           : '.jpg';
 
       final fileName = '${const Uuid().v4()}$ext';
-      final ref = FirebaseStorage.instance.ref().child('couples/$coupleId/memories/$fileName');
+      final ref = FirebaseStorage.instance.ref().child('couples/$coupleId/$folder/$fileName');
 
       String contentType = 'image/jpeg';
       if (ext == '.png') {
@@ -107,12 +107,55 @@ class PhotoStorage {
       // Attempt Cloud Storage upload
       final cloudUrl = coupleId == null ? null : await uploadToCloud(file, coupleId);
       if (cloudUrl != null && cloudUrl.isNotEmpty) {
+        // The cloud copy is the one shown from now on: free the device space.
+        await _deleteQuietly(file);
         return cloudUrl;
       }
       return localTarget;
     } catch (e) {
       debugPrint('PhotoStorage: failed to persist photo: $e');
       return localTarget;
+    }
+  }
+
+  static Future<void> _deleteQuietly(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (e) {
+      debugPrint('PhotoStorage: could not delete local copy: $e');
+    }
+  }
+
+  /// Deletes a local copy once it has been uploaded.
+  static Future<void> deleteUploadedLocal(String path) => _deleteQuietly(File(resolveSync(path)));
+
+  /// Whether [url] is a photo stored in the folder of [coupleId].
+  static bool isInCouple(String url, String coupleId) {
+    if (!url.startsWith('http') || Firebase.apps.isEmpty) return true;
+    try {
+      return FirebaseStorage.instance.refFromURL(url).fullPath.startsWith('couples/$coupleId/');
+    } catch (_) {
+      return true; // Not a Firebase Storage URL: leave it alone.
+    }
+  }
+
+  /// Copies a photo of another couple space (e.g. the user's own space from
+  /// before pairing) into [coupleId], so it survives when that space is
+  /// deleted. Returns the new URL, or `null` when it could not be copied.
+  static Future<String?> copyToCouple(String url, String coupleId) async {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      final source = FirebaseStorage.instance.refFromURL(url);
+      final bytes = await source.getData(10 * 1024 * 1024);
+      if (bytes == null) return null;
+      final name = source.name.contains('.') ? source.name : '${source.name}.jpg';
+      final target = FirebaseStorage.instance.ref().child('couples/$coupleId/memories/${const Uuid().v4()}_$name');
+      final metadata = await source.getMetadata();
+      await target.putData(bytes, SettableMetadata(contentType: metadata.contentType ?? 'image/jpeg'));
+      return await target.getDownloadURL();
+    } catch (e) {
+      debugPrint('PhotoStorage: copy to couple $coupleId failed: $e');
+      return null;
     }
   }
 
@@ -132,13 +175,15 @@ class PhotoStorage {
   /// Deletes every photo of a couple space from Cloud Storage (account deletion).
   static Future<void> deleteCoupleFolder(String coupleId) async {
     if (Firebase.apps.isEmpty) return;
-    try {
-      final result = await FirebaseStorage.instance.ref('couples/$coupleId/memories').listAll();
-      for (final item in result.items) {
-        await item.delete();
+    for (final folder in const ['memories', 'avatars']) {
+      try {
+        final result = await FirebaseStorage.instance.ref('couples/$coupleId/$folder').listAll();
+        for (final item in result.items) {
+          await item.delete();
+        }
+      } catch (e) {
+        debugPrint('PhotoStorage: failed to delete $folder of couple $coupleId: $e');
       }
-    } catch (e) {
-      debugPrint('PhotoStorage: failed to delete couple folder $coupleId: $e');
     }
   }
 
@@ -166,7 +211,8 @@ class PhotoStorage {
 
       if (!path.contains('/$_folder/')) continue;
       try {
-        final file = File(path);
+        // Stored paths may point to an older app container.
+        final file = File(resolveSync(path));
         if (await file.exists()) await file.delete();
       } catch (e) {
         debugPrint('PhotoStorage: failed to delete $path: $e');

@@ -8,12 +8,46 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/localization/content_labels.dart';
 import '../../../core/premium/limits.dart';
 import '../../../core/premium/premium_gate.dart';
+import '../../../core/models/memory_item.dart';
 import '../../../core/providers/memories_provider.dart';
 import '../../../core/services/photo_storage.dart';
 import '../../../core/services/review_service.dart';
 
+/// Opens the "new memory" screen after the free-plan limit check, optionally
+/// pre-filled (a finished dream, a reunion that just happened).
+Future<void> openAddMemory(BuildContext context, {String? title, String? note, String? location, DateTime? date}) async {
+  final count = Provider.of<MemoriesProvider>(context, listen: false).memories.length;
+  final allowed = await PremiumGate.check(
+    context,
+    allowed: Limits.canAddMemory(count: count, premium: PremiumGate.isPremium(context)),
+    source: PaywallSource.memoryLimit,
+  );
+  if (!allowed || !context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => AddMemoryScreen(initialTitle: title, initialNote: note, initialLocation: location, initialDate: date),
+    ),
+  );
+}
+
 class AddMemoryScreen extends StatefulWidget {
-  const AddMemoryScreen({super.key});
+  const AddMemoryScreen({
+    super.key,
+    this.editing,
+    this.initialTitle,
+    this.initialNote,
+    this.initialLocation,
+    this.initialDate,
+  });
+
+  /// The memory being edited, or `null` for a new one.
+  final MemoryItem? editing;
+
+  /// Pre-filled values for a new memory.
+  final String? initialTitle;
+  final String? initialNote;
+  final String? initialLocation;
+  final DateTime? initialDate;
 
   @override
   State<AddMemoryScreen> createState() => _AddMemoryScreenState();
@@ -40,6 +74,26 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
   static const _quickLocationKeys = ['loc_home', 'loc_cafe', 'loc_beach', 'loc_park', 'loc_restaurant', 'loc_airport'];
 
   AppLocalizations get _t => AppLocalizations.of(context);
+
+  @override
+  void initState() {
+    super.initState();
+    final m = widget.editing;
+    if (m != null) {
+      _titleController.text = m.title;
+      _noteController.text = m.note;
+      _locationController.text = m.location ?? '';
+      _selectedDate = m.date;
+      if (m.mood != null) _selectedMood = m.mood!;
+      _selectedImageUrls.addAll(m.imageUrls);
+      _tags.addAll(m.tags);
+    } else {
+      _titleController.text = widget.initialTitle ?? '';
+      _noteController.text = widget.initialNote ?? '';
+      _locationController.text = widget.initialLocation ?? '';
+      if (widget.initialDate != null) _selectedDate = widget.initialDate!;
+    }
+  }
 
   @override
   void dispose() {
@@ -150,19 +204,41 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
             : await PhotoStorage.persist(path, coupleId: memoriesProvider.coupleId));
       }
 
-      memoriesProvider.addMemory(
-        title: title,
-        note: note,
-        date: _selectedDate,
-        location: _locationController.text.trim().isNotEmpty ? _locationController.text.trim() : null,
-        mood: _selectedMood,
-        imageUrls: persistedPaths,
-        tags: List<String>.from(_tags),
-      );
-      ReviewService.maybeRequestAfterMemory(memoriesProvider.memories.length);
+      final location = _locationController.text.trim().isNotEmpty ? _locationController.text.trim() : null;
+      final editing = widget.editing;
+      if (editing != null) {
+        memoriesProvider.updateMemory(MemoryItem(
+          id: editing.id,
+          title: title,
+          note: note,
+          date: _selectedDate,
+          location: location,
+          mood: _selectedMood,
+          imageUrls: persistedPaths,
+          tags: List<String>.from(_tags),
+          isFavorite: editing.isFavorite,
+        ));
+      } else {
+        memoriesProvider.addMemory(
+          title: title,
+          note: note,
+          date: _selectedDate,
+          location: location,
+          mood: _selectedMood,
+          imageUrls: persistedPaths,
+          tags: List<String>.from(_tags),
+        );
+        ReviewService.maybeRequestAfterMemory(memoriesProvider.memories.length);
+      }
 
       if (!mounted) return;
-      navigator.pop();
+      navigator.pop(true);
+
+      // Photos that could not be uploaded stay on this phone and are retried.
+      if (memoriesProvider.coupleId != null && persistedPaths.any((p) => !p.startsWith('http'))) {
+        messenger.showSnackBar(SnackBar(content: Text(_t.text('photos_upload_pending'))));
+        return;
+      }
 
       messenger.showSnackBar(
         SnackBar(
@@ -198,7 +274,8 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_t.text('add_memory'), style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(_t.text(widget.editing == null ? 'add_memory' : 'edit_memory'),
+            style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12.0),

@@ -13,7 +13,11 @@ import '../../../core/localization/content_labels.dart';
 import '../../../core/models/memory_item.dart';
 import '../../../core/providers/memories_provider.dart';
 import '../../../core/services/analytics_service.dart';
+import '../../../core/providers/reactions_provider.dart';
+import '../../../core/widgets/reaction_bar.dart';
 import '../widgets/memory_share_card.dart';
+import '../widgets/memory_photo.dart';
+import 'add_memory_screen.dart';
 
 class MemoryDetailScreen extends StatefulWidget {
   final MemoryItem memory;
@@ -101,6 +105,8 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
   /// share sheet. Returns whether it succeeded (the sheet is only dismissed
   /// on success, so the user can retry otherwise).
   Future<bool> _captureAndShare(GlobalKey key) async {
+    // iPad shows the share sheet as a popover and needs an anchor.
+    final box = context.findRenderObject() as RenderBox?;
     try {
       final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3);
@@ -111,7 +117,12 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
       final file = File('${dir.path}/yanyana_memory_${widget.memory.id}.png');
       await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
 
-      final result = await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+      final result = await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path)],
+        sharePositionOrigin: box == null || !box.hasSize
+            ? null
+            : Rect.fromCenter(center: box.localToGlobal(box.size.center(Offset.zero)), width: 1, height: 1),
+      ));
       if (result.status != ShareResultStatus.dismissed) {
         unawaited(AnalyticsService.log('memory_shared'));
       }
@@ -151,7 +162,11 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final memory = widget.memory;
+    // Live copy: edits and favourites made on either phone show up here.
+    final memory = Provider.of<MemoriesProvider>(context).memories
+            .where((m) => m.id == widget.memory.id)
+            .firstOrNull ??
+        widget.memory;
     final photos = memory.imageUrls;
 
     return Scaffold(
@@ -182,6 +197,21 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
                     color: Colors.black45,
                     shape: BoxShape.circle,
                   ),
+                  child: const Icon(Icons.edit_rounded, color: Colors.white, size: 20),
+                ),
+                tooltip: _t.text('edit_memory'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => AddMemoryScreen(editing: memory)),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: const BoxDecoration(
+                    color: Colors.black45,
+                    shape: BoxShape.circle,
+                  ),
                   child: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 20),
                 ),
                 tooltip: _t.text('memory_delete_title'),
@@ -199,13 +229,7 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
                           onPageChanged: (i) => setState(() => _currentPhotoIndex = i),
                           itemBuilder: (context, index) {
                             final url = photos[index];
-                            return Image(
-                              image: url.startsWith('http')
-                                  ? NetworkImage(url) as ImageProvider
-                                  : FileImage(File(url)),
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                            );
+                            return MemoryPhoto(url, showPendingBadge: true);
                           },
                         ),
                         // Dark gradient overlay on bottom
@@ -390,6 +414,8 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  ReactionBar(target: ReactionTarget.memory, id: memory.id),
                   const SizedBox(height: 24),
 
                   // Gallery Thumbnails List (Tüm Fotoğraflar)
@@ -426,12 +452,10 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
                                   color: isSelected ? AppColors.primary : Colors.transparent,
                                   width: 2.5,
                                 ),
-                                image: DecorationImage(
-                                  image: url.startsWith('http')
-                                      ? NetworkImage(url) as ImageProvider
-                                      : FileImage(File(url)),
-                                  fit: BoxFit.cover,
-                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(13),
+                                child: MemoryPhoto(url),
                               ),
                             ),
                           );

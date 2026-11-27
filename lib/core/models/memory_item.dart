@@ -67,12 +67,24 @@ class CountdownEvent {
     this.isAnniversary = false,
   });
 
-  Duration get remainingDuration => targetDate.difference(DateTime.now());
-  bool get isPast => DateTime.now().isAfter(targetDate);
+  static DateTime _day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
 
-  int get remainingDays => remainingDuration.inDays;
-  int get remainingHours => remainingDuration.inHours % 24;
-  int get remainingMinutes => remainingDuration.inMinutes % 60;
+  /// The day this event is celebrated next: yearly days repeat every year.
+  DateTime nextOccurrence([DateTime? now]) {
+    final today = _day(now ?? DateTime.now());
+    if (!isAnniversary) return _day(targetDate);
+    var next = DateTime.utc(today.year, targetDate.month, targetDate.day);
+    if (next.isBefore(today)) next = DateTime.utc(today.year + 1, targetDate.month, targetDate.day);
+    return next;
+  }
+
+  /// Calendar days until the event (0 = today, negative = passed). Counted in
+  /// whole days, so the day itself never shows "0 days passed".
+  int daysUntil([DateTime? now]) =>
+      nextOccurrence(now).difference(_day(now ?? DateTime.now())).inDays;
+
+  bool isToday([DateTime? now]) => daysUntil(now) == 0;
+  bool isPastAt([DateTime? now]) => daysUntil(now) < 0;
 
   String getTitle(String lang) => lang == 'en' ? titleEn : titleTr;
 }

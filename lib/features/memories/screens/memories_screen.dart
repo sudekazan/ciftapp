@@ -1,16 +1,19 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/localization/content_labels.dart';
+import '../../../core/models/notification_prefs.dart';
+import '../../../core/widgets/empty_state_card.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/memories_provider.dart';
 import '../../../core/premium/limits.dart';
 import '../../../core/premium/premium_gate.dart';
 import 'add_memory_screen.dart';
 import 'memory_detail_screen.dart';
+import '../widgets/memory_photo.dart';
+import '../widgets/export_memories.dart';
 
 class MemoriesScreen extends StatefulWidget {
   const MemoriesScreen({super.key});
@@ -40,22 +43,22 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
     super.dispose();
   }
 
-  Future<void> _showAddMemory() async {
-    final count = Provider.of<MemoriesProvider>(context, listen: false).memories.length;
-    final allowed = await PremiumGate.check(
-      context,
-      allowed: Limits.canAddMemory(count: count, premium: PremiumGate.isPremium(context)),
-      source: PaywallSource.memoryLimit,
-    );
-    if (!allowed || !mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AddMemoryScreen()),
-    );
+  Future<void> _showAddMemory() => openAddMemory(context);
+
+  void _deleteCountdown(String id) {
+    final provider = Provider.of<MemoriesProvider>(context, listen: false);
+    final removed = provider.deleteCountdown(id);
+    if (removed == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(_t.text('item_deleted')),
+      action: SnackBarAction(label: _t.text('undo'), onPressed: () => provider.restoreCountdown(removed)),
+    ));
   }
 
   void _showAddCountdown() {
     final titleTrController = TextEditingController();
     DateTime targetDate = DateTime.now().add(const Duration(days: 30));
+    var yearly = false;
 
     showDialog(
       context: context,
@@ -78,16 +81,25 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                   leading: const Icon(Icons.cake_rounded, color: AppColors.primary),
                   title: Text(DateFormat('d MMMM yyyy', _lang).format(targetDate)),
                   onTap: () async {
+                    final today = DateUtils.dateOnly(DateTime.now());
+                    // A yearly day (birthday, anniversary) may lie in the past.
+                    final first = yearly ? DateTime(1950) : today;
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: targetDate,
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 365 * 3)),
+                      initialDate: targetDate.isBefore(first) ? first : targetDate,
+                      firstDate: first,
+                      lastDate: today.add(const Duration(days: 365 * 3)),
                     );
                     if (picked != null) {
                       setModalState(() => targetDate = picked);
                     }
                   },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: yearly,
+                  onChanged: (v) => setModalState(() => yearly = v),
+                  title: Text(_t.text('countdown_yearly_switch'), style: const TextStyle(fontSize: 14)),
                 ),
               ],
             ),
@@ -100,6 +112,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                       titleTr: titleTrController.text.trim(),
                       titleEn: titleTrController.text.trim(),
                       targetDate: targetDate,
+                      isAnniversary: yearly,
                     );
                     Navigator.pop(ctx);
                   }
@@ -122,6 +135,13 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.text('memories_title')),
+        actions: [
+          IconButton(
+            tooltip: l10n.text('export_pdf_tile'),
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: () => exportMemoriesPdf(context),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primary,
@@ -313,17 +333,10 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                     if (firstImage != null)
                       Stack(
                         children: [
-                          Container(
+                          SizedBox(
                             height: 190,
                             width: double.infinity,
-                            decoration: BoxDecoration(
-                              image: DecorationImage(
-                                image: firstImage.startsWith('http')
-                                    ? NetworkImage(firstImage) as ImageProvider
-                                    : FileImage(File(firstImage)),
-                                fit: BoxFit.cover,
-                              ),
-                            ),
+                            child: MemoryPhoto(firstImage, showPendingBadge: true),
                           ),
                           // Favorite Toggle Icon
                           Positioned(
@@ -471,6 +484,50 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
     );
   }
 
+  Widget _buildBirthdayCard(ThemeData theme, String title, DateTime birthday) {
+    final now = DateTime.now();
+    final days = Birthday.daysUntil(birthday, now);
+    final next = Birthday.nextOccurrence(birthday, now);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(16)),
+              child: const Center(child: Icon(Icons.cake_rounded, color: AppColors.primary, size: 26)),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15)),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${DateFormat('d MMMM yyyy', _lang).format(next)} · ${_t.text('countdown_yearly')}',
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
+              child: Text(
+                days == 0 ? _t.text('countdown_today') : _t.textf('days_left', {'n': days}),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildCountdownsTab(ThemeData theme, bool isDark, AppLocalizations l10n) {
     final memoriesProvider = Provider.of<MemoriesProvider>(context);
     final appState = Provider.of<AppStateProvider>(context);
@@ -516,9 +573,32 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
         ),
         const SizedBox(height: 20),
 
-        ...countdowns.map((item) {
-          final isPast = item.isPast;
-          final days = item.remainingDays.abs();
+        // Doğum günleri profilden gelir (her yıl tekrarlanır, sunucu hatırlatır).
+        if (appState.partnerBirthday case final birthday?)
+          _buildBirthdayCard(theme, _t.text('birthday_partner_title'), birthday),
+        if (appState.myBirthday case final birthday?)
+          _buildBirthdayCard(theme, _t.text('birthday_mine_title'), birthday),
+
+        if (countdowns.isEmpty)
+          EmptyStateCard(
+            icon: Icons.celebration_rounded,
+            title: _t.text('countdowns_empty_title'),
+            message: _t.text('countdowns_empty_body'),
+            actionLabel: _t.text('countdowns_empty_btn'),
+            onAction: _showAddCountdown,
+          ),
+
+        ...([...countdowns]..sort((a, b) {
+                // Upcoming first (soonest on top), passed days at the end.
+                final da = a.daysUntil(), db = b.daysUntil();
+                if ((da < 0) != (db < 0)) return da < 0 ? 1 : -1;
+                return da < 0 ? db.compareTo(da) : da.compareTo(db);
+              }))
+            .map((item) {
+          final daysUntil = item.daysUntil();
+          final isPast = daysUntil < 0;
+          final isToday = daysUntil == 0;
+          final days = daysUntil.abs();
 
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
@@ -554,7 +634,9 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          DateFormat('d MMMM yyyy', _lang).format(item.targetDate),
+                          item.isAnniversary
+                              ? '${DateFormat('d MMMM yyyy', _lang).format(item.nextOccurrence())} · ${_t.text('countdown_yearly')}'
+                              : DateFormat('d MMMM yyyy', _lang).format(item.targetDate),
                           style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
                         ),
                       ],
@@ -569,13 +651,21 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      _t.textf(isPast ? 'days_passed' : 'days_left', {'n': days}),
+                      isToday ? _t.text('countdown_today') : _t.textf(isPast ? 'days_passed' : 'days_left', {'n': days}),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: isPast ? AppColors.textSecondaryOf(context) : AppColors.primary,
                       ),
                     ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: _t.text('more_options'),
+                    icon: Icon(Icons.more_vert_rounded, color: AppColors.textSecondaryOf(context)),
+                    onSelected: (_) => _deleteCountdown(item.id),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'delete', child: Text(_t.text('delete'))),
+                    ],
                   ),
                 ],
               ),
