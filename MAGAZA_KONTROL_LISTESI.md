@@ -35,9 +35,11 @@ gizli anahtarlar, App Check, Apple/Google girişi) için `README.md` > "Yayın �
 | Veri | Toplanıyor | Kullanıcıyla ilişkili | Amaç | Paylaşım (3. taraf) |
 |---|---|---|---|---|
 | Ad / takma ad | Evet | Evet | Uygulama işlevi | Hayır (yalnızca partner) |
-| Fotoğraflar | Evet | Evet | Uygulama işlevi | Hayır |
-| Diğer kullanıcı içeriği (anı, not, plan, cevap) | Evet | Evet | Uygulama işlevi | Hayır |
-| Kullanıcı kimliği (Firebase uid) | Evet | Evet | Uygulama işlevi, analitik | Hayır |
+| Fotoğraflar (anı fotoğrafları, profil fotoğrafı) | Evet | Evet | Uygulama işlevi | Hayır |
+| Diğer kullanıcı içeriği (anı, not, plan, cevap, tepki ve yorum) | Evet | Evet | Uygulama işlevi | Hayır |
+| Doğum günü (isteğe bağlı) | Evet | Evet | Uygulama işlevi | Hayır (yalnızca partner) |
+| E-posta (Apple / Google ile girişte) | Evet | Evet | Uygulama işlevi (hesap yedekleme) | Hayır |
+| Kullanıcı kimliği (Firebase uid, Apple / Google hesap kimliği) | Evet | Evet | Uygulama işlevi, analitik | Hayır |
 | Cihaz kimliği (FCM token) | Evet | Evet | Uygulama işlevi (bildirim) | Hayır |
 | Satın alma geçmişi | Evet | Evet | Uygulama işlevi | Hayır |
 | Ürün etkileşimi (analitik olaylar) | Evet | Evet | Analitik | Hayır |
@@ -46,6 +48,58 @@ gizli anahtarlar, App Check, Apple/Google girişi) için `README.md` > "Yayın �
 
 Takip (tracking / reklam kimliği): **Hayır**. Hizmet sağlayıcılar (Google Firebase, RevenueCat) "işleyen" sayılır,
 "paylaşım" kapsamına girmez.
+
+### Bu sürümde konsolda güncellenecek beyanlar (2026-11-27)
+App Store Connect > App Privacy:
+- [ ] User Content > **Photos or Videos**: profil fotoğrafı da kapsamda; Linked to user, App Functionality.
+- [ ] User Content > **Other User Content**: tepki ve yorumları ekle; Linked to user, App Functionality.
+- [ ] **Other Data Types**: doğum günü (isteğe bağlı); Linked to user, App Functionality.
+- [ ] Contact Info > **Email Address**: Apple / Google ile girişte; Linked to user, App Functionality.
+- [ ] Identifiers > **User ID**: Apple / Google hesap kimliği; Linked to user, App Functionality.
+- [ ] Hepsinde Tracking: Hayır.
+
+Google Play > Uygulama içeriği > Veri güvenliği:
+- [ ] Fotoğraflar ve videolar > **Fotoğraflar**: profil fotoğrafı; toplanıyor, isteğe bağlı, uygulama işlevi.
+- [ ] Mesajlar > **Diğer uygulama içi mesajlar**: tepki ve yorumlar; toplanıyor, uygulama işlevi.
+- [ ] Kişisel bilgiler > **Diğer bilgiler**: doğum günü; isteğe bağlı, uygulama işlevi.
+- [ ] Kişisel bilgiler > **E-posta adresi** ve **Kullanıcı kimlikleri**: Apple / Google ile giriş; isteğe bağlı, hesap yönetimi.
+- [ ] Paylaşım: Hayır (partnere kullanıcının isteğiyle gösterilmesi paylaşım sayılmaz). Silme: uygulama içinden hesap silinebilir.
+
+### Yenilikler metni (onaylandı, 2026-11-27)
+TR:
+```
+Yanyana'ya büyük güncelleme!
+• Her gün yeni bir oyun: quiz ve "Hangimiz daha", 135'er soru
+• Anılara, notlara ve cevaplara tepki ve kısa yorum
+• "Hatırlat" ve hazır sinyaller: Günaydın, İyi geceler, Özledim
+• Profil fotoğrafı ve doğum günü
+• Anılarınızı PDF albüm olarak kaydedin
+• Davet bağlantısıyla tek dokunuşta eşleşme
+• Ana ekran widget'ı (iOS ve Android)
+• Bildirim tercihleri ve sessiz saatler
+• Zaman kapsülü artık açılana kadar tamamen gizli
+• Büyük yazı desteği ve çevrimdışı uyarısı
+• Hata düzeltmeleri ve daha güvenli hesap silme
+```
+EN:
+```
+A big update for Yanyana!
+• A new game every day: quiz and "Who's more likely", 135 questions each
+• React and leave short comments on memories, notes and answers
+• "Nudge" and quick signals: Good morning, Good night, Miss you
+• Profile photo and birthday
+• Save your memories as a PDF album
+• Pair in one tap with an invite link
+• Home screen widget (iOS and Android)
+• Notification preferences and quiet hours
+• Time capsules now stay fully hidden until they open
+• Large text support and an offline notice
+• Bug fixes and safer account deletion
+```
+
+### Yayın günü
+- [ ] Yeni sürüm mağazada yayınlanınca: `firebase deploy --only firestore:rules` (eski sürüm yeni kurallarla zaman kapsülü ekleyemez, bu yüzden kurallar sona kaldı).
+- [ ] `docs/davet.html` içindeki `APP_STORE_ID` dolduruldu.
 
 ## Son uçtan uca test (TestFlight / kapalı test, iki cihaz)
 - [ ] Cihaz A eşleşmeden önce: kurulumdan sonra paywall açılmaz; kalp, saat, günün sorusu ve testler davet gösterir, sinyal hakkı düşmez

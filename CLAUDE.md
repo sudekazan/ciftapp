@@ -37,3 +37,14 @@ cd security-tests && npm test   # emülatör, JDK 21+
 - 2026-10-26: Uygulama partnersiz de kullanılabiliyor; paywall eşleşmeden sonra gösteriliyor.
 - 2026-10-26: Yaş sınırı 18+.
 - 2026-11-03: En küçük yazı 11 pt, yazılarda en az 4.5:1 kontrast (Apple HIG). İkincil yazı rengi için `AppColors.textSecondaryOf(context)`.
+- 2026-11-26: Günün sorusu UTC gününe göre.
+- 2026-11-26: Partner ayrılınca davet kilitlenir; kalan kişi eski içerik için "koru" ya da "temiz başla" seçer.
+- 2026-11-26: Bildirimlerde isim yerine "Sevgilin" yazar.
+- 2026-11-26: Eşleşmeden sonraki paywall en az 6 saat sonra gösterilir.
+- 2026-11-26: Quiz ve "Hangimiz daha" günde 1 soru verir; iki taraf cevaplamadan soru değişmez. Ücretsiz: Başlangıç paketi, Premium: tüm paketler.
+- 2026-11-27: Tepkiler ❤️ 😂 🥹 😍 🔥 ve 140 karakterlik yorum; tepki gelince push gider.
+- 2026-11-27: "Hatırlat" günde 1 kez; hazır sinyaller kalple aynı günlük hakkı paylaşır.
+- 2026-11-27: "Tamamlananlar" bildirimi varsayılan kapalı.
+- 2026-11-27: Çevrimdışı bandı paketsiz, Firestore bilgisiyle çalışır.
+- 2026-11-27: Zaman kapsülü metni açılana kadar sunucuda (`sealed`) tutulur.
+- 2026-11-27: Anı sayısı ve aylık kapsül limiti yalnızca uygulamada kontrol edilir; anı başına foto sınırı kurallarda da var.
