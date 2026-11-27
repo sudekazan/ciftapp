@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/bucket_list_item.dart';
@@ -27,8 +28,34 @@ class DreamsProvider extends ChangeNotifier with CoupleBoundProvider {
       idOf: (n) => n.id,
       onChanged: notifyListeners,
       newestFirst: true,
+      toRemote: sealCapsule,
     );
     ready = _load();
+  }
+
+  /// Where a locked capsule's text waits; only its author can read it there.
+  /// `notifyUnlockedNotes` (Cloud Functions) copies it into the note when the
+  /// unlock time comes.
+  static const sealedCollection = 'sealed';
+
+  /// Keeps a locked time capsule's text out of the shared note document.
+  static Map<String, dynamic> sealCapsule(
+    CoupleDataStore store,
+    String coupleId,
+    Map<String, dynamic> json,
+  ) {
+    final unlockAt = json['unlockAtMs'];
+    if (unlockAt is! int || unlockAt <= DateTime.now().millisecondsSinceEpoch) return json;
+    final content = json['content'];
+    if (content is String && content.isNotEmpty) {
+      final author = json[SyncedList.authorField] ?? store.currentUid;
+      unawaited(store.put(coupleId, sealedCollection, json['id'] as String, {
+        'content': content,
+        'authorId': author,
+        'unlockAtMs': unlockAt,
+      }));
+    }
+    return {...json, 'content': '', 'sealed': true};
   }
 
   @override
@@ -114,7 +141,23 @@ class DreamsProvider extends ChangeNotifier with CoupleBoundProvider {
     ));
   }
 
-  void deleteBucketItem(String id) => _bucket.remove(id);
+  void updateBucketItem(String id, {required String title, required String category, String? targetDate, String? note}) {
+    final current = _bucket.byId(id);
+    if (current == null) return;
+    // copyWith cannot clear optional fields, so rebuild the item.
+    _bucket.put(BucketListItem(
+      id: current.id,
+      title: title,
+      category: category,
+      isCompleted: current.isCompleted,
+      completedDate: current.completedDate,
+      note: note,
+      targetDate: targetDate,
+    ));
+  }
+
+  BucketListItem? deleteBucketItem(String id) => _bucket.remove(id);
+  void restoreBucketItem(BucketListItem b) => _bucket.put(b);
 
   void addLoveNote({
     required String senderName,
@@ -134,12 +177,8 @@ class DreamsProvider extends ChangeNotifier with CoupleBoundProvider {
     ));
   }
 
-  void unlockLoveNote(String id) {
-    final note = _notes.byId(id);
-    if (note != null) _notes.put(note.copyWith(isOpened: true));
-  }
-
-  void deleteLoveNote(String id) => _notes.remove(id);
+  LoveNoteItem? deleteLoveNote(String id) => _notes.remove(id);
+  void restoreLoveNote(LoveNoteItem n) => _notes.put(n);
 
   @override
   void dispose() {

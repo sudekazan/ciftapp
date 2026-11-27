@@ -8,19 +8,44 @@ cevaplar Firebase üzerinden gerçek zamanlı paylaşılır.
 
 - **Eşleşme:** `CFT-XXXXXX` davet kodu, paylaşılabilir davet bağlantısı (`docs/davet.html`)
 - **Uzak mesafe modu:** çift saat (IANA saat dilimi, partnerden otomatik), buluşma geri sayımı,
-  "Seni düşünüyorum" sinyali (partnere push bildirimi)
-- **Birlikte yaşıyoruz modu:** ortak takvim, görevler ve alışveriş listesi
-- **Anı defteri:** çoklu fotoğraf, ruh hali, konum, etiket, favoriler; sayaçlar
-- **Hayaller ve aşk kapsülü:** hayal listesi, tarihe kadar kilitli zaman kapsülü notları
+  "Seni düşünüyorum" sinyali ve hazır sinyaller (Günaydın, İyi geceler, Özledim, Sarılmak istiyorum;
+  kalple aynı günlük hak), "Sevgilin bugün seni N kez düşündü" sayacı. Buluşmadan sonraki 7 gün
+  "Bu buluşmadan bir anı ekle" önerisi
+- **Birlikte yaşıyoruz modu:** ortak takvim, görevler ve alışveriş listesi (adet, geri alınabilir
+  "alınanları temizle")
+- **Anı defteri:** çoklu fotoğraf, ruh hali, konum, etiket, favoriler, düzenleme; sayaçlar
+  (her yıl tekrarlanan özel günler); anıları PDF albüm olarak dışa aktarma; ana sayfada
+  "Geçmiş yıllarda bugün" kartı
+- **Profil fotoğrafı:** ana sayfada baş harf yerine; `couples/{id}/avatars/` altında
+- **Davet bağlantısı:** `docs/davet.html` → "Uygulamada Aç" (`yanyana://davet?kod=...`) kodu otomatik doldurur
+- **Ayrılınca:** davet kodu kilitlenir (`invitePaused`); kalan kişi "anıları koruyarak davet et" ya da
+  "temiz başla" seçer. Ayrılanın cevapları silinir
+- **Günün sorusu:** iki partnere aynı anda, UTC gününe göre (Türkiye'de 03:00'te değişir)
+- **Hayaller ve aşk kapsülü:** düzenlenebilir hayal listesi (tamamlanınca "Anı olarak kaydet"),
+  tarihe kadar kilitli zaman kapsülü notları (metin açılana kadar sunucuda mühürlü; yazarı da göremez),
+  notlarda "Okundu" bilgisi
+- **Tepkiler:** günün sorusu cevabına, anıya ve aşk notuna ❤️ 😂 🥹 😍 🔥 ve kısa yorum (140 karakter);
+  partnere push gider
 - **Birlikte:** günün sorusu (iki taraf cevaplayınca açılır), "Beni ne kadar tanıyorsun?",
-  "Hangimiz daha...?" paketleri, ortak izleme listesi
+  "Hangimiz daha...?" paketleri, "Hatırlat" butonu (cevaplamayan partnere günde 1 nazik push),
+  günün sorusu serisi ("🔥 N gün üst üste"), ortak izleme listesi (herkesin kendi 1–5 yıldızı, ortak not)
 - **Premium (RevenueCat):** aylık/yıllık abonelik, "1 üyelik = 2 kişi"
+- **Bildirimler:** 8 tür tek tek kapatılabilir ("Tamamlananlar" — görev bitti / ürün alındı — varsayılan kapalı), gece sessiz saatleri (varsayılan 23:00–08:00).
+  Saatli planlar 1 saat önce, saatsiz planlar o gün 09:00'da; partnerin doğum günü 1 hafta ve
+  1 gün önce + o gün hatırlatılır. Bildirime dokununca anı / günün sorusu doğrudan açılır
+- **Ana ekran widget'ı:** iOS (WidgetKit) ve Android (`YanyanaDaysWidgetProvider`): gün sayacı ve buluşma geri sayımı
+- **Çevrimdışı bandı:** Firestore önbellekten çalışırken "Çevrimdışısın, değişiklikler sonra eşitlenecek"
+- **Erişilebilirlik:** alt menü, kalp, geri sayım ve kartlarda ekran okuyucu etiketleri; büyük yazıda esneyen başlıklar
 - **TR / EN** dil desteği, karanlık mod
 
 ### Ücretsiz / Premium
 
 Sınırlar `lib/core/premium/limits.dart` içinde tek yerden yönetilir ve aynı anahtar
 adlarıyla Firebase Remote Config'ten değiştirilebilir.
+
+Anı başına foto sınırı (3 / 20) `firestore.rules` içinde de kontrol edilir; Remote Config'te
+bu değerler değişirse kurallar da güncellenmeli. Eski anılarda foto sayısı artmadıkça düzenleme
+serbest. Anı sayısı ve aylık kapsül sınırı bilinçli olarak yalnızca uygulamada.
 
 | Özellik | Ücretsiz | Premium |
 |---|---|---|
@@ -47,9 +72,19 @@ adlarıyla Firebase Remote Config'ten değiştirilebilir.
 ```
 invites/{davetKodu}        { coupleId, ownerId, ownerName }
 couples/{coupleId}         { memberIds[1..2], user1/2 Id+Name, tokens{uid}, langs{uid}, tz{uid},
-                             mode, startDate, reunionDate, premiumUntil (yalnızca sunucu) }
+                             photos{uid} (profil fotoğrafı), pulseCount{uid}, invitePaused,
+                             notifPrefs{uid} { off[], on[] (isteğe bağlı türler), quiet, quietStart, quietEnd },
+                             nudges{uid} { day (UTC), kind: daily|quiz|whoMore, iso },
+                             lastThinkingOfYou { senderId, kind: heart|morning|night|miss|hug, iso },
+                             birthdays{uid} ('YYYY-MM-DD'), mode, modeUpdatedBy,
+                             startDate, reunionDate, premiumUntil (yalnızca sunucu),
+                             remindedDay{uid} (yalnızca sunucu) }
 couples/{coupleId}/memories|countdowns|events|tasks|shopping|bucket|notes|watchlist/{id}
+couples/{coupleId}/sealed/{notId}   { content, authorId, unlockAtMs }  kilitli kapsülün metni; yalnızca
+  yazarı okur, notifyUnlockedNotes (15 dk) vakti gelince nota kopyalar (not: content '', sealed: true)
 couples/{coupleId}/answers|quiz|whoMore/{soruId}   { <uid>: cevap }
+couples/{coupleId}/reactions/{memory|note|answer}_{id}   { <uid>: { emoji, comment, at }, seen_<uid> }
+  (tasks / shopping: completedBy, shopping: quantity; watchlist: ratings{uid}, note)
 users/{uid}                { premiumUntil }   (yalnızca sunucu yazar)
 ```
 

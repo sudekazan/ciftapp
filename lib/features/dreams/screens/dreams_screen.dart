@@ -3,11 +3,16 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/models/bucket_list_item.dart';
 import '../../../core/models/love_note_item.dart';
 import '../../../core/premium/limits.dart';
 import '../../../core/premium/premium_gate.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/dreams_provider.dart';
+import '../../../core/widgets/undo_snackbar.dart';
+import '../../memories/screens/add_memory_screen.dart';
+import '../../../core/providers/reactions_provider.dart';
+import '../../../core/widgets/reaction_bar.dart';
 
 class DreamsScreen extends StatefulWidget {
   const DreamsScreen({super.key});
@@ -34,7 +39,50 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
   final List<String> _categories = _categoryKeys.keys.toList();
 
   AppLocalizations get _t => AppLocalizations.of(context);
+
+  Future<void> _confirmDeleteNote(String id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t.text('note_delete_title')),
+        content: Text(_t.text('note_delete_body')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t.text('cancel'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_t.text('delete')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final dreams = Provider.of<DreamsProvider>(context, listen: false);
+    final removed = dreams.deleteLoveNote(id);
+    if (removed != null) showUndoSnackBar(context, () => dreams.restoreLoveNote(removed));
+  }
+
   String get _lang => Localizations.localeOf(context).languageCode;
+
+  /// Completing a dream offers to keep it as a memory.
+  void _toggleDream(DreamsProvider dreams, BucketListItem item) {
+    dreams.toggleBucketItem(item.id);
+    if (item.isCompleted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(_t.text('dream_completed_snack')),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(label: _t.text('dream_save_as_memory'), onPressed: () => _saveDreamAsMemory(item)),
+        ),
+      );
+  }
+
+  void _saveDreamAsMemory(BucketListItem item) {
+    openAddMemory(context, title: item.title, note: item.note, date: item.completedDate ?? DateTime.now());
+  }
 
   String _categoryLabel(String category) {
     final key = _categoryKeys[category];
@@ -53,10 +101,13 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
     super.dispose();
   }
 
-  void _showAddBucketDialog() {
-    final titleController = TextEditingController();
-    final targetDateController = TextEditingController();
-    String category = 'Seyahat ✈️';
+  /// Adds a dream, or edits [editing] when given.
+  void _showAddBucketDialog({BucketListItem? editing}) {
+    final titleController = TextEditingController(text: editing?.title ?? '');
+    final targetDateController = TextEditingController(text: editing?.targetDate ?? '');
+    final noteController = TextEditingController(text: editing?.note ?? '');
+    String category = editing?.category ?? 'Seyahat ✈️';
+    if (!_categoryKeys.containsKey(category) || category == _allCategory) category = 'Seyahat ✈️';
 
     showDialog(
       context: context,
@@ -68,7 +119,12 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
               children: [
                 const Icon(Icons.auto_awesome_rounded, color: AppColors.primary, size: 22),
                 const SizedBox(width: 8),
-                Text(_t.text('dreams_add_dream'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                Flexible(
+                  child: Text(
+                    _t.text(editing == null ? 'dreams_add_dream' : 'dream_edit_title'),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                  ),
+                ),
               ],
             ),
             content: SingleChildScrollView(
@@ -84,7 +140,10 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(_t.text('dream_category_label'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  Text(
+                    _t.text('dream_category_label'),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -107,6 +166,14 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                       prefixIcon: const Icon(Icons.event_outlined, color: AppColors.primary),
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: noteController,
+                    maxLines: 2,
+                    minLines: 1,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(labelText: _t.text('dream_note_label')),
+                  ),
                 ],
               ),
             ),
@@ -116,15 +183,24 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 onPressed: () {
                   final title = titleController.text.trim();
                   if (title.isNotEmpty) {
-                    Provider.of<DreamsProvider>(context, listen: false).addBucketItem(
-                      title: title,
-                      category: category,
-                      targetDate: targetDateController.text.trim().isEmpty ? null : targetDateController.text.trim(),
-                    );
+                    final dreams = Provider.of<DreamsProvider>(context, listen: false);
+                    final target = targetDateController.text.trim().isEmpty ? null : targetDateController.text.trim();
+                    final note = noteController.text.trim().isEmpty ? null : noteController.text.trim();
+                    if (editing == null) {
+                      dreams.addBucketItem(title: title, category: category, targetDate: target, note: note);
+                    } else {
+                      dreams.updateBucketItem(
+                        editing.id,
+                        title: title,
+                        category: category,
+                        targetDate: target,
+                        note: note,
+                      );
+                    }
                     Navigator.pop(ctx);
                   }
                 },
-                child: Text(_t.text('dream_add_btn')),
+                child: Text(_t.text(editing == null ? 'dream_add_btn' : 'save')),
               ),
             ],
           );
@@ -158,9 +234,16 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             title: Row(
               children: [
-                Icon(isCapsule ? Icons.lock_clock_rounded : Icons.edit_note_rounded, color: AppColors.primary, size: 22),
+                Icon(
+                  isCapsule ? Icons.lock_clock_rounded : Icons.edit_note_rounded,
+                  color: AppColors.primary,
+                  size: 22,
+                ),
                 const SizedBox(width: 8),
-                Text(_t.text(isCapsule ? 'note_capsule_title' : 'note_plain_title'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                Text(
+                  _t.text(isCapsule ? 'note_capsule_title' : 'note_plain_title'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                ),
               ],
             ),
             content: SingleChildScrollView(
@@ -212,7 +295,10 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   const SizedBox(height: 16),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(_t.text('note_capsule_switch'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    title: Text(
+                      _t.text('note_capsule_switch'),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
                     subtitle: Text(
                       [
                         _t.text('note_capsule_switch_sub'),
@@ -248,7 +334,8 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                         final picked = await showDatePicker(
                           context: context,
                           initialDate: scheduledUnlockDate ?? DateTime.now().add(const Duration(days: 14)),
-                          firstDate: DateTime.now(),
+                          // Picking today would unlock it at once (midnight has passed).
+                          firstDate: DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 1)),
                           lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
                         );
                         if (picked != null) {
@@ -328,10 +415,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [
-          _buildBucketListTab(theme, isDark),
-          _buildLoveNotesTab(theme, isDark),
-        ],
+        children: [_buildBucketListTab(theme, isDark), _buildLoveNotesTab(theme, isDark)],
       ),
       floatingActionButton: FloatingActionButton.extended(
         // Tabs live in one IndexedStack: each FAB needs its own hero tag.
@@ -379,11 +463,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
             gradient: isDark ? AppColors.darkCardGradient : AppColors.primaryGradient,
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.25),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
+              BoxShadow(color: AppColors.primary.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6)),
             ],
           ),
           child: Column(
@@ -392,13 +472,21 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.stars_rounded, color: Colors.white, size: 22),
-                      const SizedBox(width: 8),
-                      Text(_t.text('dreams_progress_title'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                    ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.stars_rounded, color: Colors.white, size: 22),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _t.text('dreams_progress_title'),
+                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
@@ -424,9 +512,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
               ),
               const SizedBox(height: 10),
               Text(
-                percentage == 1.0
-                    ? _t.text('dreams_progress_all_done')
-                    : _t.text('dreams_progress_keep_going'),
+                percentage == 1.0 ? _t.text('dreams_progress_all_done') : _t.text('dreams_progress_keep_going'),
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
               ),
             ],
@@ -479,22 +565,26 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                leading: GestureDetector(
-                  onTap: () => dreamsProvider.toggleBucketItem(item.id),
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: item.isCompleted ? AppColors.accentTeal : Colors.transparent,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: item.isCompleted ? AppColors.accentTeal : AppColors.primary,
-                        width: 2,
+                leading: Semantics(
+                  button: true,
+                  checked: item.isCompleted,
+                  label: _t.textf(item.isCompleted ? 'a11y_mark_not_done' : 'a11y_mark_done', {'title': item.title}),
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: () => _toggleDream(dreamsProvider, item),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: item.isCompleted ? AppColors.accentTeal : Colors.transparent,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: item.isCompleted ? AppColors.accentTeal : AppColors.primary,
+                          width: 2,
+                        ),
                       ),
+                      child: item.isCompleted ? const Icon(Icons.check_rounded, color: Colors.white, size: 20) : null,
                     ),
-                    child: item.isCompleted
-                        ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
-                        : null,
                   ),
                 ),
                 title: Text(
@@ -510,7 +600,10 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 4),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -524,10 +617,12 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                           ),
                         ),
                         if (item.targetDate != null) ...[
-                          const SizedBox(width: 8),
                           Text(
                             '🎯 ${item.targetDate!}',
-                            style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            ),
                           ),
                         ],
                       ],
@@ -535,7 +630,9 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                     if (item.isCompleted && item.completedDate != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        _t.textf('dream_completed_on', {'date': DateFormat('d MMMM yyyy', _lang).format(item.completedDate!)}),
+                        _t.textf('dream_completed_on', {
+                          'date': DateFormat('d MMMM yyyy', _lang).format(item.completedDate!),
+                        }),
                         style: const TextStyle(fontSize: 11, color: AppColors.accentTeal, fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -543,20 +640,35 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                       const SizedBox(height: 4),
                       Text(
                         '“${item.note!}”',
-                        style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: isDark ? Colors.white70 : AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontStyle: FontStyle.italic,
+                          color: isDark ? Colors.white70 : AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ],
                 ),
                 trailing: PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert_rounded, size: 20),
+                  tooltip: _t.text('more_options'),
                   onSelected: (val) {
+                    if (val == 'edit') _showAddBucketDialog(editing: item);
+                    if (val == 'memory') _saveDreamAsMemory(item);
                     if (val == 'delete') {
-                      dreamsProvider.deleteBucketItem(item.id);
+                      final removed = dreamsProvider.deleteBucketItem(item.id);
+                      if (removed != null) {
+                        showUndoSnackBar(context, () => dreamsProvider.restoreBucketItem(removed));
+                      }
                     }
                   },
                   itemBuilder: (_) => [
-                    PopupMenuItem(value: 'delete', child: Text(_t.text('dream_delete'), style: const TextStyle(color: Colors.redAccent))),
+                    PopupMenuItem(value: 'edit', child: Text(_t.text('edit_btn'))),
+                    if (item.isCompleted) PopupMenuItem(value: 'memory', child: Text(_t.text('dream_save_as_memory'))),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(_t.text('dream_delete'), style: const TextStyle(color: Colors.redAccent)),
+                    ),
                   ],
                 ),
               ),
@@ -588,10 +700,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: const BoxDecoration(
-                  gradient: AppColors.heartGradient,
-                  shape: BoxShape.circle,
-                ),
+                decoration: const BoxDecoration(gradient: AppColors.heartGradient, shape: BoxShape.circle),
                 child: const Icon(Icons.mark_email_read_rounded, color: Colors.white, size: 22),
               ),
               const SizedBox(width: 14),
@@ -599,7 +708,10 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_t.text('notes_intro_title'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    Text(
+                      _t.text('notes_intro_title'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       _t.text('notes_intro_sub'),
@@ -634,10 +746,18 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
               onTap: () {
                 if (isLocked) {
                   _showLockedCapsuleDialog(note);
+                } else if (note.isOpening) {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(_t.text('note_opening'))));
                 } else {
                   _showReadNoteDialog(note);
                 }
               },
+              // Only the author can delete a note (long press).
+              onLongPress: Provider.of<DreamsProvider>(context, listen: false).isMyNote(note.id)
+                  ? () => _confirmDeleteNote(note.id)
+                  : null,
               child: Container(
                 margin: const EdgeInsets.only(bottom: 14),
                 padding: const EdgeInsets.all(18),
@@ -649,11 +769,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                     width: isLocked ? 2 : 1,
                   ),
                   boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
                   ],
                 ),
                 child: Column(
@@ -693,7 +809,11 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                                 const SizedBox(width: 4),
                                 Text(
                                   _t.text('note_locked_badge'),
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.secondary),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.secondary,
+                                  ),
                                 ),
                               ],
                             ),
@@ -701,7 +821,10 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                         else
                           Text(
                             DateFormat('d MMM yyyy', _lang).format(note.createdAt),
-                            style: TextStyle(fontSize: 11, color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            ),
                           ),
                       ],
                     ),
@@ -728,7 +851,9 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                _t.textf('note_locked_until', {'date': DateFormat('d MMMM yyyy', _lang).format(note.unlockDate!)}),
+                                _t.textf('note_locked_until', {
+                                  'date': DateFormat('d MMMM yyyy', _lang).format(note.unlockDate!),
+                                }),
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   color: isDark ? Colors.white70 : AppColors.textSecondary,
@@ -738,17 +863,19 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                           ],
                         ),
                       )
+                    else if (note.isOpening)
+                      Text(
+                        _t.text('note_opening'),
+                        style: TextStyle(fontSize: 13.5, height: 1.4, color: isDark ? Colors.white70 : AppColors.textSecondary),
+                      )
                     else
                       Text(
                         note.content,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.4,
-                          color: isDark ? Colors.white70 : Colors.black87,
-                        ),
+                        style: TextStyle(fontSize: 13.5, height: 1.4, color: isDark ? Colors.white70 : Colors.black87),
                       ),
+                    _NoteStatus(note: note, isDark: isDark),
                   ],
                 ),
               ),
@@ -759,10 +886,8 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
   }
 
   void _showLockedCapsuleDialog(LoveNoteItem note) {
-    final dreamsProvider = Provider.of<DreamsProvider>(context, listen: false);
     final remaining = note.remainingTime;
-    // Only the author may peek; the capsule stays locked for the partner.
-    final isAuthor = dreamsProvider.isMyNote(note.id);
+    final isAuthor = Provider.of<DreamsProvider>(context, listen: false).isMyNote(note.id);
 
     showDialog(
       context: context,
@@ -773,14 +898,15 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.secondary.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: AppColors.secondary.withValues(alpha: 0.15), shape: BoxShape.circle),
               child: const Icon(Icons.lock_clock_rounded, color: AppColors.secondary, size: 40),
             ),
             const SizedBox(height: 16),
-            Text(note.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18), textAlign: TextAlign.center),
+            Text(
+              note.title,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 8),
             Text(
               _t.textf(isAuthor ? 'capsule_dialog_author' : 'capsule_dialog_recipient', {
@@ -793,10 +919,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.primarySoft,
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(16)),
               child: Text(
                 _t.textf('capsule_days_left', {'n': remaining.inDays}),
                 style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
@@ -805,21 +928,17 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
           ],
         ),
         actions: [
+          // The text is sealed on the server until it opens, even for its author.
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('close'))),
-          if (isAuthor)
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _showReadNoteDialog(note);
-              },
-              child: Text(_t.text('capsule_preview'), style: const TextStyle(color: AppColors.secondary, fontSize: 12)),
-            ),
         ],
       ),
     );
   }
 
   void _showReadNoteDialog(LoveNoteItem note) {
+    final isMine = Provider.of<DreamsProvider>(context, listen: false).isMyNote(note.id);
+    // "Read" receipt for the author; a capsule is read once it is open.
+    if (!isMine && note.canShowContent) Provider.of<ReactionsProvider?>(context, listen: false)?.markSeen(note.id);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -828,7 +947,9 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
           children: [
             const Icon(Icons.favorite_rounded, color: AppColors.primary, size: 22),
             const SizedBox(width: 8),
-            Expanded(child: Text(note.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+            Expanded(
+              child: Text(note.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            ),
           ],
         ),
         content: SingleChildScrollView(
@@ -839,20 +960,75 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(_t.textf('note_written_by', {'name': note.senderName}), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary)),
-                  Text(DateFormat('d MMMM yyyy', _lang).format(note.createdAt), style: TextStyle(fontSize: 11, color: AppColors.textSecondaryOf(context))),
+                  Text(
+                    _t.textf('note_written_by', {'name': note.senderName}),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.primary),
+                  ),
+                  Text(
+                    DateFormat('d MMMM yyyy', _lang).format(note.createdAt),
+                    style: TextStyle(fontSize: 11, color: AppColors.textSecondaryOf(context)),
+                  ),
                 ],
               ),
               const Divider(height: 20),
-              Text(
-                note.content,
-                style: const TextStyle(fontSize: 14.5, height: 1.5),
-              ),
+              Text(note.content, style: const TextStyle(fontSize: 14.5, height: 1.5)),
+              const SizedBox(height: 16),
+              ReactionBar(target: ReactionTarget.note, id: note.id, readOnly: isMine),
             ],
           ),
         ),
-        actions: [
-          ElevatedButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('close'))),
+        actions: [ElevatedButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('close')))],
+      ),
+    );
+  }
+}
+
+/// Under a love note: "Read ✓" for the author and the partner's emoji.
+class _NoteStatus extends StatelessWidget {
+  final LoveNoteItem note;
+  final bool isDark;
+
+  const _NoteStatus({required this.note, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final reactions = Provider.of<ReactionsProvider?>(context);
+    final appState = Provider.of<AppStateProvider>(context);
+    if (reactions == null || !appState.currentUser.isPaired) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final isMine = Provider.of<DreamsProvider>(context, listen: false).isMyNote(note.id);
+    final partnerEmoji = reactions.partners(ReactionTarget.note, note.id)?.emoji;
+    final seen = isMine && reactions.seenByPartner(note.id);
+    if (!isMine && partnerEmoji == null) return const SizedBox.shrink();
+    final color = isDark ? Colors.white70 : AppColors.textSecondary;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          if (isMine && !note.isLocked) ...[
+            Icon(
+              seen ? Icons.done_all_rounded : Icons.done_rounded,
+              size: 16,
+              color: seen ? AppColors.accentTeal : color,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                l10n.text(seen ? 'note_read' : 'note_unread'),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (partnerEmoji != null)
+            Semantics(
+              label: l10n.textf('reaction_partner_emoji', {
+                'name': appState.currentUser.partnerName ?? l10n.text('partner_fallback'),
+                'emoji': partnerEmoji,
+              }),
+              excludeSemantics: true,
+              child: Text(partnerEmoji, style: const TextStyle(fontSize: 18)),
+            ),
         ],
       ),
     );

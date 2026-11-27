@@ -10,7 +10,7 @@
 <body>
 <main>
 <h1>Gizlilik Politikası &amp; KVKK Aydınlatma Metni</h1>
-<p class="muted">Son güncelleme: 26 Ekim 2026 · <a href="#en">English version</a></p>
+<p class="muted">Son güncelleme: 27 Kasım 2026 · <a href="#en">English version</a></p>
 
 <h2>1. Veri sorumlusu</h2>
 <p>Yanyana ("Uygulama") geliştiricisi Sude Kazan, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) ve AB Genel Veri Koruma Tüzüğü (GDPR) kapsamında veri sorumlusudur. İletişim: <a href="mailto:destek@yanyana.app">destek@yanyana.app</a></p>
@@ -18,9 +18,11 @@
 <h2>2. İşlenen veriler</h2>
 <ul>
 <li><strong>Hesap ve eşleşme:</strong> anonim kullanıcı kimliği, adınız/takma adınız, davet kodunuz, partnerinizle eşleşme bilgisi</li>
+<li><strong>Apple / Google ile giriş (isteğe bağlı):</strong> hesabınızı yedeklemek ve başka cihazda geri yüklemek için Apple ya da Google'ın verdiği hesap kimliği ve e-posta adresiniz (Apple'da gizlenmiş e-posta olabilir). Bu bilgiler yalnızca Firebase Authentication'da tutulur; partnerinizle paylaşılmaz</li>
+<li><strong>Profil:</strong> isteğe bağlı profil fotoğrafınız ve doğum gününüz (partnerinize gösterilir; doğum günü hatırlatması için kullanılır)</li>
 <li><strong>İlişki bilgileri:</strong> ilişki başlangıç tarihi, ilişki modu, buluşma tarihi ve yeri, cihazınızın saat dilimi</li>
-<li><strong>İçerikleriniz:</strong> anılar ve fotoğraflar, planlar, görevler, alışveriş listesi, hayaller, aşk notları ve zaman kapsülleri, izleme listesi, günün sorusu ve oyun cevaplarınız</li>
-<li><strong>Cihaz ve bildirim:</strong> bildirim gönderebilmek için cihaz bildirim kimliği (FCM token) ve uygulama dili</li>
+<li><strong>İçerikleriniz:</strong> anılar ve fotoğraflar, planlar, görevler, alışveriş listesi, hayaller, aşk notları ve zaman kapsülleri, izleme listesi ve puanlarınız, günün sorusu ve oyun cevaplarınız, anılara, notlara ve cevaplara bıraktığınız tepkiler (emoji) ve kısa yorumlar, partnerinize gönderdiğiniz sinyaller (ör. "Seni düşünüyorum", "Hatırlat")</li>
+<li><strong>Cihaz ve bildirim:</strong> bildirim gönderebilmek için cihaz bildirim kimliği (FCM token), uygulama dili ve bildirim tercihleriniz (kapattığınız bildirim türleri, sessiz saatler)</li>
 <li><strong>Abonelik:</strong> abonelik durumu, plan ve bitiş tarihi (ödeme ve kart bilgileriniz Apple/Google tarafından işlenir; bize ulaşmaz)</li>
 <li><strong>Kullanım ve hata verileri:</strong> uygulama içi olaylar (ör. kurulum tamamlandı, abonelik ekranı görüntülendi) ve çökme raporları</li>
 </ul>
@@ -31,16 +33,16 @@
 <h2>4. Kimlerle paylaşılır</h2>
 <p>İçerikleriniz <strong>yalnızca eşleştiğiniz partnerinizle</strong> paylaşılır; güvenlik kuralları başka kullanıcıların erişimini engeller. Verileriniz satılmaz ve reklam amacıyla üçüncü taraflarla paylaşılmaz. Hizmetin sunulması için şu hizmet sağlayıcılar veri işler:</p>
 <ul>
-<li><strong>Google LLC – Firebase:</strong> Authentication (anonim kimlik), Cloud Firestore ve Cloud Storage (içerik ve fotoğraflar), Cloud Functions, Cloud Messaging (bildirimler), Remote Config, Google Analytics for Firebase ve Crashlytics</li>
+<li><strong>Google LLC – Firebase:</strong> Authentication (anonim kimlik; Apple / Google ile girişte hesap kimliği ve e-posta), Cloud Firestore ve Cloud Storage (içerik ve fotoğraflar), Cloud Functions, Cloud Messaging (bildirimler), Remote Config, Google Analytics for Firebase ve Crashlytics</li>
 <li><strong>RevenueCat, Inc.:</strong> abonelik durumunun yönetimi</li>
-<li><strong>Apple Inc. / Google LLC:</strong> App Store ve Google Play üzerinden ödeme</li>
+<li><strong>Apple Inc. / Google LLC:</strong> App Store ve Google Play üzerinden ödeme; isteğe bağlı Apple ile Giriş / Google ile Giriş</li>
 </ul>
 
 <h2>5. Saklama yeri ve yurt dışına aktarım</h2>
 <p>İçerikleriniz Google Cloud'un Avrupa Birliği (eur3) bölgesindeki sunucularda şifreli olarak saklanır ve aktarım sırasında TLS ile korunur. Kimlik doğrulama, bildirim, analitik, çökme raporlama ve abonelik hizmetleri kapsamında bazı veriler ABD dahil yurt dışındaki sunucularda işlenebilir. Bu aktarım, KVKK m.9 kapsamında uygulamayı kurarken verdiğiniz açık rızaya dayanır. Rızanızı hesabınızı silerek geri alabilirsiniz.</p>
 
 <h2>6. Saklama süresi</h2>
-<p>Verileriniz hesabınız açık olduğu sürece saklanır. Hesabınızı sildiğinizde: tek başınızaysanız çift alanınız, tüm içerikleriniz ve fotoğraflarınız; partneriniz varsa adınız, cevaplarınız ve bildirim kimliğiniz silinir. Ortak alana eklenmiş anılar ve planlar, partnerinizin hesabında kalmaya devam eder. Analitik veriler en fazla 14 ay saklanır.</p>
+<p>Verileriniz hesabınız açık olduğu sürece saklanır. Hesabınızı sildiğinizde: tek başınızaysanız çift alanınız, tüm içerikleriniz ve fotoğraflarınız; partneriniz varsa adınız, cevaplarınız, tepki ve yorumlarınız, doğum gününüz, bildirim tercihleriniz ve bildirim kimliğiniz silinir, profil fotoğrafınız ortak alandan kaldırılır. Ortak alana eklenmiş anılar ve planlar, partnerinizin hesabında kalmaya devam eder. Analitik veriler en fazla 14 ay saklanır.</p>
 
 <h2>7. Haklarınız</h2>
 <p>KVKK m.11 ve GDPR kapsamında verilerinize erişme, düzeltme, silme, işlemeye itiraz etme, rızanızı geri alma ve veri taşınabilirliği haklarına sahipsiniz. Uygulama içinden <strong>Profil → Hesabı ve Verileri Sil</strong> ile hesabınızı silebilir, diğer talepleriniz için <a href="mailto:destek@yanyana.app">destek@yanyana.app</a> adresine yazabilirsiniz.</p>
@@ -54,7 +56,7 @@
 <hr>
 
 <h1 id="en">Privacy Policy</h1>
-<p class="muted">Last updated: 26 October 2026</p>
+<p class="muted">Last updated: 27 November 2026</p>
 
 <h2>1. Controller</h2>
 <p>Sude Kazan, the developer of Yanyana ("the App"), is the data controller under the Turkish Personal Data Protection Law (KVKK) and the EU GDPR. Contact: <a href="mailto:destek@yanyana.app">destek@yanyana.app</a></p>
@@ -62,9 +64,11 @@
 <h2>2. Data we process</h2>
 <ul>
 <li><strong>Account and pairing:</strong> anonymous user ID, your name/nickname, invite code, pairing with your partner</li>
+<li><strong>Sign in with Apple / Google (optional):</strong> the account ID and email address Apple or Google provides (with Apple this may be a hidden relay address), used to back up your account and restore it on another device. Kept only in Firebase Authentication and never shared with your partner</li>
+<li><strong>Profile:</strong> your optional profile photo and birthday (shown to your partner; the birthday is used for birthday reminders)</li>
 <li><strong>Relationship details:</strong> start date, relationship mode, reunion date and place, your device's time zone</li>
-<li><strong>Your content:</strong> memories and photos, plans, tasks, shopping list, dreams, love notes and time capsules, watchlist, daily question and game answers</li>
-<li><strong>Device and notifications:</strong> push notification token (FCM) and app language</li>
+<li><strong>Your content:</strong> memories and photos, plans, tasks, shopping list, dreams, love notes and time capsules, watchlist and your ratings, daily question and game answers, reactions (emoji) and short comments you leave on memories, notes and answers, signals you send your partner (e.g. "Thinking of you", "Nudge")</li>
+<li><strong>Device and notifications:</strong> push notification token (FCM), app language and your notification preferences (notification types you turned off, quiet hours)</li>
 <li><strong>Subscription:</strong> subscription status, plan and expiry date (payments and card details are handled by Apple/Google and never reach us)</li>
 <li><strong>Usage and diagnostics:</strong> in-app events (e.g. setup completed, paywall viewed) and crash reports</li>
 </ul>
@@ -75,16 +79,16 @@
 <h2>4. Who we share data with</h2>
 <p>Your content is shared <strong>only with the partner you paired with</strong>; security rules prevent access by anyone else. We do not sell your data or share it for advertising. These service providers process data to run the App:</p>
 <ul>
-<li><strong>Google LLC – Firebase:</strong> Authentication (anonymous ID), Cloud Firestore and Cloud Storage (content and photos), Cloud Functions, Cloud Messaging (notifications), Remote Config, Google Analytics for Firebase and Crashlytics</li>
+<li><strong>Google LLC – Firebase:</strong> Authentication (anonymous ID; account ID and email when you sign in with Apple / Google), Cloud Firestore and Cloud Storage (content and photos), Cloud Functions, Cloud Messaging (notifications), Remote Config, Google Analytics for Firebase and Crashlytics</li>
 <li><strong>RevenueCat, Inc.:</strong> subscription status management</li>
-<li><strong>Apple Inc. / Google LLC:</strong> payments via the App Store and Google Play</li>
+<li><strong>Apple Inc. / Google LLC:</strong> payments via the App Store and Google Play; optional Sign in with Apple / Google</li>
 </ul>
 
 <h2>5. Storage location and international transfers</h2>
 <p>Your content is stored encrypted on Google Cloud servers in the European Union (eur3) and protected in transit with TLS. Some data may be processed outside Turkey and the EU, including in the United States, by the authentication, notification, analytics, crash reporting and subscription services. These transfers rely on the explicit consent you give when setting up the App. You can withdraw it by deleting your account.</p>
 
 <h2>6. Retention</h2>
-<p>We keep your data while your account exists. When you delete your account: if you are alone, your couple space, content and photos are deleted; if you have a partner, your name, answers and notification token are deleted, while memories and plans added to the shared space remain in your partner's account. Analytics data is kept for up to 14 months.</p>
+<p>We keep your data while your account exists. When you delete your account: if you are alone, your couple space, content and photos are deleted; if you have a partner, your name, answers, reactions and comments, birthday, notification preferences and notification token are deleted and your profile photo is removed from the shared space, while memories and plans added to the shared space remain in your partner's account. Analytics data is kept for up to 14 months.</p>
 
 <h2>7. Your rights</h2>
 <p>You have the right to access, correct, delete, object to processing, withdraw consent and data portability. Delete your account in the App via <strong>Profile → Delete Account &amp; Data</strong>, or email <a href="mailto:destek@yanyana.app">destek@yanyana.app</a> for other requests.</p>

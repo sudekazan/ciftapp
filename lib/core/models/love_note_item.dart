@@ -8,6 +8,10 @@ class LoveNoteItem {
   final DateTime? unlockDate; // If set, acts as a Time Capsule locked until this date
   final bool isOpened;
 
+  /// The capsule's text is still sealed on the server (`couples/{id}/sealed`,
+  /// readable only by its author); [content] is empty until the server opens it.
+  final bool isSealed;
+
   LoveNoteItem({
     required this.id,
     required this.senderName,
@@ -17,6 +21,7 @@ class LoveNoteItem {
     required this.createdAt,
     this.unlockDate,
     this.isOpened = false,
+    this.isSealed = false,
   });
 
   bool get isTimeCapsule => unlockDate != null;
@@ -25,6 +30,12 @@ class LoveNoteItem {
     if (unlockDate == null) return false;
     return DateTime.now().isBefore(unlockDate!) && !isOpened;
   }
+
+  /// The unlock time has passed but the server has not delivered the text yet.
+  bool get isOpening => isSealed && !isLocked;
+
+  /// Whether [content] may be shown.
+  bool get canShowContent => !isLocked && !isSealed;
 
   Duration get remainingTime {
     if (unlockDate == null) return Duration.zero;
@@ -41,6 +52,7 @@ class LoveNoteItem {
     DateTime? createdAt,
     DateTime? unlockDate,
     bool? isOpened,
+    bool? isSealed,
   }) {
     return LoveNoteItem(
       id: id ?? this.id,
@@ -51,6 +63,7 @@ class LoveNoteItem {
       createdAt: createdAt ?? this.createdAt,
       unlockDate: unlockDate ?? this.unlockDate,
       isOpened: isOpened ?? this.isOpened,
+      isSealed: isSealed ?? this.isSealed,
     );
   }
 }
