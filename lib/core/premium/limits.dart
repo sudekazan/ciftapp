@@ -37,9 +37,10 @@ class Limits {
       ));
       await rc.setDefaults(_defaults);
       await rc.fetchAndActivate();
+      // 0 is a valid value (e.g. no free capsules); negative means "not set".
       int read(String key, int fallback) {
         final value = rc.getInt(key);
-        return value > 0 ? value : fallback;
+        return value >= 0 ? value : fallback;
       }
 
       freeMemories = read('free_memories', freeMemories);

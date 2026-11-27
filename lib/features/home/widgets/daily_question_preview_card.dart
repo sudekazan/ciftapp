@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/together_provider.dart';
+import '../../../core/widgets/streak_chip.dart';
 import '../../auth/widgets/invite_partner_sheet.dart';
 
 class DailyQuestionPreviewCard extends StatelessWidget {
@@ -24,33 +25,30 @@ class DailyQuestionPreviewCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCardBg : Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkDivider : AppColors.divider,
-        ),
+        border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Wraps to a second line at large text sizes instead of overflowing.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
                     padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(10)),
                     child: const Icon(Icons.help_outline_rounded, color: AppColors.primary, size: 20),
                   ),
                   const SizedBox(width: 10),
                   Text(
                     l10n.text('daily_question_title'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                 ],
               ),
@@ -87,19 +85,17 @@ class DailyQuestionPreviewCard extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             question.getQuestion(appState.currentLanguage),
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w600,
-              fontSize: 15,
-            ),
+            style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600, fontSize: 15),
           ),
+          if (appState.currentUser.isPaired && togetherProvider.answerStreak > 0) ...[
+            const SizedBox(height: 10),
+            StreakChip(days: togetherProvider.answerStreak),
+          ],
           const SizedBox(height: 16),
           if (!appState.currentUser.isPaired && question.isMyAnswered)
             InkWell(
-              onTap: () => InvitePartnerSheet.show(
-                context,
-                source: 'daily_question',
-                message: l10n.text('solo_dq_sheet'),
-              ),
+              onTap: () =>
+                  InvitePartnerSheet.show(context, source: 'daily_question', message: l10n.text('solo_dq_sheet')),
               borderRadius: BorderRadius.circular(14),
               child: Container(
                 padding: const EdgeInsets.all(12),
@@ -148,9 +144,7 @@ class DailyQuestionPreviewCard extends StatelessWidget {
               onPressed: onOpenTogether,
               icon: const Icon(Icons.edit_note_rounded, size: 20),
               label: Text(l10n.text('answer_btn')),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
-              ),
+              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
             ),
         ],
       ),

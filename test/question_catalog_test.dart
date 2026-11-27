@@ -36,7 +36,9 @@ void main() {
   });
 
   test('a day that was answered keeps its question after the catalog grew', () async {
-    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    // Günün sorusu UTC gününe göre değişir; "dün" de UTC'ye göre olmalı
+    // (yoksa Türkiye'de 00:00–03:00 arasında test düşer).
+    final yesterday = DateTime.now().toUtc().subtract(const Duration(days: 1));
     final key = '${yesterday.year.toString().padLeft(4, '0')}-'
         '${yesterday.month.toString().padLeft(2, '0')}-${yesterday.day.toString().padLeft(2, '0')}';
     SharedPreferences.setMockInitialValues({

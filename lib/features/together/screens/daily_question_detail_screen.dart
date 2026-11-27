@@ -7,6 +7,10 @@ import '../../../core/premium/limits.dart';
 import '../../../core/premium/premium_gate.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/together_provider.dart';
+import '../../../core/providers/reactions_provider.dart';
+import '../../../core/widgets/nudge_button.dart';
+import '../../../core/widgets/streak_chip.dart';
+import '../../../core/widgets/reaction_bar.dart';
 import '../../auth/widgets/invite_partner_sheet.dart';
 
 class DailyQuestionDetailScreen extends StatefulWidget {
@@ -88,8 +92,14 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
                       color: Colors.white.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
+                    // Both partners share one question per UTC day, so the
+                    // local time it changes at is shown instead of a date.
                     child: Text(
-                      DateFormat('d MMMM yyyy, EEEE', appState.currentLanguage).format(question.date),
+                      l10n.textf('dq_next_at', {
+                        'time': DateFormat.Hm(appState.currentLanguage).format(
+                          DateTime.utc(question.date.year, question.date.month, question.date.day + 1).toLocal(),
+                        ),
+                      }),
                       style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -107,6 +117,10 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
                 ],
               ),
             ),
+            if (togetherProvider.answerStreak > 0) ...[
+              const SizedBox(height: 14),
+              Center(child: StreakChip(days: togetherProvider.answerStreak)),
+            ],
             const SizedBox(height: 24),
 
             // User Answer Section
@@ -239,6 +253,14 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
                   ],
                 ),
               ),
+            if (appState.currentUser.isPaired && question.isMyAnswered && !question.isPartnerAnswered) ...[
+              const SizedBox(height: 12),
+              const NudgeButton(kind: 'daily'),
+            ],
+            if (question.isRevealed) ...[
+              const SizedBox(height: 14),
+              ReactionBar(target: ReactionTarget.answer, id: question.id),
+            ],
 
             const SizedBox(height: 36),
 

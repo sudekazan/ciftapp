@@ -54,7 +54,15 @@ class WatchlistItem {
   final String type; // 'movie', 'series'
   final String platform; // 'Netflix', 'Cinema', 'Prime', 'Disney+'
   final bool isWatched;
+
+  /// Legacy single rating (older builds); [ratings] is used now.
   final double rating;
+
+  /// Each partner's own 1–5 star rating, by uid.
+  final Map<String, int> ratings;
+
+  /// A shared note ("Ağlattı", "2. sezonda kaldık").
+  final String? note;
   final String addedBy;
 
   WatchlistItem({
@@ -64,6 +72,8 @@ class WatchlistItem {
     this.platform = 'Netflix',
     this.isWatched = false,
     this.rating = 0.0,
+    this.ratings = const {},
+    this.note,
     required this.addedBy,
   });
 
@@ -74,6 +84,8 @@ class WatchlistItem {
     String? platform,
     bool? isWatched,
     double? rating,
+    Map<String, int>? ratings,
+    String? note,
     String? addedBy,
   }) {
     return WatchlistItem(
@@ -83,6 +95,8 @@ class WatchlistItem {
       platform: platform ?? this.platform,
       isWatched: isWatched ?? this.isWatched,
       rating: rating ?? this.rating,
+      ratings: ratings ?? this.ratings,
+      note: note ?? this.note,
       addedBy: addedBy ?? this.addedBy,
     );
   }

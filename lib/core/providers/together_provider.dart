@@ -57,22 +57,52 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
   final Map<String, int> _partnerQuiz = {};
   final Map<String, String> _partnerWhoMore = {}; // from the partner's point of view
 
+  // UTC day ('yyyy-mm-dd') each quiz / who-more question was last answered by
+  // either partner, from the `day_<uid>` fields of the answer documents.
+  final Map<String, String> _quizDays = {};
+  final Map<String, String> _whoMoreDays = {};
+
   final List<StreamSubscription> _answerSubs = [];
   bool _isLoaded = false;
 
   @override
   Iterable<SyncedList> get syncedLists => [_watchlist];
 
-  DailyQuestion get todaysQuestion => _todaysQuestion;
+  /// Today's question. Both partners get the same question at the same
+  /// moment: the day is counted in UTC, whatever their time zones are.
+  DailyQuestion get todaysQuestion {
+    if (!DateUtils.isSameDay(_todaysQuestion.date, _utcToday())) _rebuild();
+    return _todaysQuestion;
+  }
+
+  static DateTime _utcToday() {
+    final now = DateTime.now().toUtc();
+    return DateTime.utc(now.year, now.month, now.day);
+  }
 
   /// Answered questions of the last [days] days, newest first (today excluded).
   List<DailyQuestion> archive(int days) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = _utcToday();
     return [
       for (var i = 1; i <= days; i++) _questionFor(today.subtract(Duration(days: i))),
     ].where((q) => q.isMyAnswered || q.isPartnerAnswered).toList();
   }
+  /// Days in a row (UTC) on which both partners answered the daily question.
+  /// Today counts once both answered; until then the streak up to yesterday
+  /// is kept, so it only breaks after a day nobody finished.
+  int get answerStreak {
+    String day(String key) => key.substring(key.indexOf('@') + 1);
+    final both = _dailyAnswers.keys.map(day).toSet().intersection(_partnerDaily.keys.map(day).toSet());
+    var d = _utcToday();
+    if (!both.contains(_dayKey(d))) d = d.subtract(const Duration(days: 1));
+    var n = 0;
+    while (both.contains(_dayKey(d))) {
+      n++;
+      d = d.subtract(const Duration(days: 1));
+    }
+    return n;
+  }
+
   List<WatchlistItem> get watchlist => _watchlist.items;
   List<QuizQuestion> get coupleQuiz => List.unmodifiable(_coupleQuiz);
   List<WhoMoreQuestion> get whoMoreList => List.unmodifiable(_whoMoreList);
@@ -92,6 +122,89 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
     return _whoMoreList.where((q) => ids.contains(q.id)).toList();
   }
   bool get isLoaded => _isLoaded;
+
+  // --- One question a day per game ---
+  //
+  // Each game shows one question a day, the same for both partners. It stays
+  // (also on the next days) until both have answered; the day after that the
+  // next one comes. Free couples get the starter pack, premium couples all
+  // packs, mixed. Questions both answered move to the "completed" list.
+
+  static String _utcDayKey() => _dayKey(_utcToday());
+
+  /// Takes one question of every pack in turn: starter, deep, future, ...
+  static List<T> _mixed<T>(List<QuestionPack<T>> packs) {
+    final result = <T>[];
+    final longest = packs.fold<int>(0, (m, p) => p.items.length > m ? p.items.length : m);
+    for (var i = 0; i < longest; i++) {
+      for (final pack in packs) {
+        if (i < pack.items.length) result.add(pack.items[i]);
+      }
+    }
+    return result;
+  }
+
+  List<String> _queueIds<T>(List<QuestionPack<T>> packs, String Function(T) idOf, {required bool premium}) {
+    final allowed = premium ? packs : packs.where((p) => !p.isPremium).toList();
+    return _mixed(allowed).map(idOf).toList();
+  }
+
+  T? _todays<T>(List<T> all, List<String> queue, bool Function(T) done, String Function(T) idOf, Map<String, String> days) {
+    final byId = {for (final q in all) idOf(q): q};
+    final today = _utcDayKey();
+    // Finished today: it stays on screen (revealed) until tomorrow.
+    for (final id in queue) {
+      final q = byId[id];
+      if (q != null && done(q) && days[id] == today) return q;
+    }
+    for (final id in queue) {
+      final q = byId[id];
+      if (q != null && !done(q)) return q;
+    }
+    return null;
+  }
+
+  /// Today's "How well do you know me?" question, or `null` when all done.
+  QuizQuestion? todaysQuiz({required bool premium}) => _todays<QuizQuestion>(
+        _coupleQuiz,
+        _queueIds(quizPacks, (q) => q.id, premium: premium),
+        (q) => q.isBothAnswered,
+        (q) => q.id,
+        _quizDays,
+      );
+
+  /// Today's "Who is more...?" question, or `null` when all done.
+  WhoMoreQuestion? todaysWhoMore({required bool premium}) => _todays<WhoMoreQuestion>(
+        _whoMoreList,
+        _queueIds(whoMorePacks, (q) => q.id, premium: premium),
+        (q) => q.isBothVoted,
+        (q) => q.id,
+        _whoMoreDays,
+      );
+
+  /// Questions both partners answered, newest first (today's excluded).
+  List<QuizQuestion> completedQuiz({required bool premium}) {
+    final today = todaysQuiz(premium: premium)?.id;
+    return _completed(_coupleQuiz.where((q) => q.isBothAnswered && q.id != today), (q) => q.id, _quizDays);
+  }
+
+  List<WhoMoreQuestion> completedWhoMore({required bool premium}) {
+    final today = todaysWhoMore(premium: premium)?.id;
+    return _completed(_whoMoreList.where((q) => q.isBothVoted && q.id != today), (q) => q.id, _whoMoreDays);
+  }
+
+  static List<T> _completed<T>(Iterable<T> items, String Function(T) idOf, Map<String, String> days) =>
+      items.toList()..sort((a, b) => (days[idOf(b)] ?? '').compareTo(days[idOf(a)] ?? ''));
+
+  /// Name of the pack [questionId] belongs to.
+  String? packTitleOf(String questionId, String lang) {
+    for (final pack in [...quizPacks, ...whoMorePacks]) {
+      if (pack.items.any((q) => (q is QuizQuestion ? q.id : (q as WhoMoreQuestion).id) == questionId)) {
+        return pack.getTitle(lang);
+      }
+    }
+    return null;
+  }
 
   int get quizMatchCount => _coupleQuiz.where((q) => q.isMatch).length;
   int get whoMoreAgreementCount => _whoMoreList.where((q) => q.isAgreed).length;
@@ -133,9 +246,7 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
       };
 
   void _rebuild() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    _todaysQuestion = _questionFor(today);
+    _todaysQuestion = _questionFor(_utcToday());
 
     _coupleQuiz
       ..clear()
@@ -214,6 +325,9 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
 
   static const _metaFields = {'id', 'updatedAt', SyncedList.orderField, SyncedList.authorField};
 
+  /// `day_<uid>`: UTC day the partner answered (quiz / who-more).
+  static const dayFieldPrefix = 'day_';
+
   @override
   void onCoupleBound(String? coupleId) {
     for (final sub in _answerSubs) {
@@ -227,16 +341,16 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
     notifyListeners();
     if (coupleId == null) return;
 
-    void listen<T>(String collection, Map<String, T> mine, Map<String, T> partner) {
+    void listen<T>(String collection, Map<String, T> mine, Map<String, T> partner, [Map<String, String>? days]) {
       final sub = dataStore.listen(coupleId, collection, (docs) {
-        _onAnswers(coupleId, collection, docs, mine, partner);
+        _onAnswers(coupleId, collection, docs, mine, partner, days);
       });
       if (sub != null) _answerSubs.add(sub);
     }
 
     listen<String>('answers', _dailyAnswers, _partnerDaily);
-    listen<int>('quiz', _quizAnswers, _partnerQuiz);
-    listen<String>('whoMore', _whoMoreVotes, _partnerWhoMore);
+    listen<int>('quiz', _quizAnswers, _partnerQuiz, _quizDays);
+    listen<String>('whoMore', _whoMoreVotes, _partnerWhoMore, _whoMoreDays);
   }
 
   Future<void> _onAnswers<T>(
@@ -244,8 +358,9 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
     String collection,
     List<Map<String, dynamic>> docs,
     Map<String, T> mine,
-    Map<String, T> partner,
-  ) async {
+    Map<String, T> partner, [
+    Map<String, String>? days,
+  ]) async {
     final myUid = dataStore.currentUid;
     if (myUid == null) return;
     final remoteMine = <String, T>{};
@@ -253,6 +368,11 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
     for (final doc in docs) {
       final id = doc['id'] as String;
       for (final entry in doc.entries) {
+        if (entry.key.startsWith(dayFieldPrefix)) {
+          final day = entry.value;
+          if (days != null && day is String && day.compareTo(days[id] ?? '') > 0) days[id] = day;
+          continue;
+        }
         if (_metaFields.contains(entry.key) || entry.value is! T) continue;
         if (entry.key == myUid) {
           remoteMine[id] = entry.value as T;
@@ -287,11 +407,14 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
     notifyListeners();
   }
 
-  void _pushAnswer(String collection, String id, Object value) {
+  void _pushAnswer(String collection, String id, Object value, {bool withDay = false}) {
     final coupleId = _watchlist.coupleId;
     final uid = dataStore.currentUid;
     if (coupleId == null || uid == null) return;
-    unawaited(dataStore.merge(coupleId, collection, id, {uid: value}));
+    unawaited(dataStore.merge(coupleId, collection, id, {
+      uid: value,
+      if (withDay) '$dayFieldPrefix$uid': _utcDayKey(),
+    }));
   }
 
   @override
@@ -306,6 +429,8 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
     _partnerDaily.clear();
     _partnerQuiz.clear();
     _partnerWhoMore.clear();
+    _quizDays.clear();
+    _whoMoreDays.clear();
     _rebuild();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_stateKey);
@@ -322,6 +447,7 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
   }
 
   void submitMyAnswer(String answer) {
+    todaysQuestion; // refreshes the question after midnight (UTC)
     _dailyAnswers[_todaysQuestion.id] = answer;
     _todaysQuestion = _todaysQuestion.copyWith(myAnswer: answer, isMyAnswered: true);
     notifyListeners();
@@ -335,37 +461,86 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
     if (item != null) _watchlist.put(item.copyWith(isWatched: !item.isWatched));
   }
 
-  void addWatchlistItem(String title, {String type = 'movie', String platform = 'Netflix', required String addedBy}) {
+  void addWatchlistItem(String title,
+      {String type = 'movie', String platform = 'Netflix', String? note, required String addedBy}) {
     _watchlist.put(WatchlistItem(
       id: const Uuid().v4(),
       title: title,
       type: type,
       platform: platform,
+      note: note,
       addedBy: addedBy,
     ));
   }
 
-  void deleteWatchlistItem(String id) => _watchlist.remove(id);
+  /// Edits title, type, platform and the shared note of [id].
+  void updateWatchlistItem(String id, {required String title, required String type, required String platform, String? note}) {
+    final item = _watchlist.byId(id);
+    if (item == null) return;
+    // copyWith cannot clear the note, so rebuild the item.
+    _watchlist.put(WatchlistItem(
+      id: item.id,
+      title: title,
+      type: type,
+      platform: platform,
+      isWatched: item.isWatched,
+      rating: item.rating,
+      ratings: item.ratings,
+      note: note,
+      addedBy: item.addedBy,
+    ));
+  }
+
+  /// Sets this user's 1–5 star rating of [id]; 0 removes it.
+  void rateWatchlistItem(String id, int stars) {
+    final item = _watchlist.byId(id);
+    final uid = dataStore.currentUid ?? 'me';
+    if (item == null) return;
+    final ratings = Map<String, int>.from(item.ratings);
+    if (stars < 1) {
+      ratings.remove(uid);
+    } else {
+      ratings[uid] = stars.clamp(1, 5);
+    }
+    _watchlist.put(item.copyWith(ratings: ratings));
+  }
+
+  /// This user's rating of [item] (0 = none).
+  int myRating(WatchlistItem item) => item.ratings[dataStore.currentUid ?? 'me'] ?? 0;
+
+  /// The partner's rating of [item] (0 = none).
+  int partnerRating(WatchlistItem item) {
+    final me = dataStore.currentUid ?? 'me';
+    return item.ratings.entries.where((e) => e.key != me).map((e) => e.value).firstOrNull ?? 0;
+  }
+
+  WatchlistItem? deleteWatchlistItem(String id) => _watchlist.remove(id);
+  void restoreWatchlistItem(WatchlistItem w) => _watchlist.put(w);
 
   void answerQuizQuestion(String questionId, int selectedIndex) {
     final index = _coupleQuiz.indexWhere((q) => q.id == questionId);
     if (index != -1) {
+      // Once both answered, the answers are final.
+      if (_coupleQuiz[index].isBothAnswered) return;
       _quizAnswers[questionId] = selectedIndex;
+      _quizDays[questionId] = _utcDayKey();
       _coupleQuiz[index] = _coupleQuiz[index].copyWith(mySelectedIndex: selectedIndex);
       notifyListeners();
       _save();
-      _pushAnswer('quiz', questionId, selectedIndex);
+      _pushAnswer('quiz', questionId, selectedIndex, withDay: true);
     }
   }
 
   void voteWhoMore(String questionId, String vote) {
     final index = _whoMoreList.indexWhere((q) => q.id == questionId);
     if (index != -1) {
+      if (_whoMoreList[index].isBothVoted) return;
       _whoMoreVotes[questionId] = vote;
+      _whoMoreDays[questionId] = _utcDayKey();
       _whoMoreList[index] = _whoMoreList[index].copyWith(myVote: vote);
       notifyListeners();
       _save();
-      _pushAnswer('whoMore', questionId, vote);
+      _pushAnswer('whoMore', questionId, vote, withDay: true);
     }
   }
 

@@ -52,7 +52,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     final String planName;
     final String? statusLine;
     if (appState.isPremiumFromPartner) {
-      planName = l10n.textf('subscription_from_partner', {'name': appState.currentUser.partnerName ?? 'Partner'});
+      planName = l10n.textf('subscription_from_partner', {'name': appState.currentUser.partnerName ?? l10n.text('partner_fallback')});
       final until = appState.couplePremiumUntil;
       statusLine = until == null ? null : l10n.textf('subscription_from_partner_until', {'date': dateFormat.format(until)});
     } else {
