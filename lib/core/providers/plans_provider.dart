@@ -95,7 +95,8 @@ class PlansProvider extends ChangeNotifier with CoupleBoundProvider {
     ));
   }
 
-  void deleteEvent(String id) => _events.remove(id);
+  CalendarEvent? deleteEvent(String id) => _events.remove(id);
+  void restoreEvent(CalendarEvent e) => _events.put(e);
 
   // Tasks
   void addTask(String title, {String assignedTo = 'both', DateTime? dueDate}) {
@@ -110,28 +111,71 @@ class PlansProvider extends ChangeNotifier with CoupleBoundProvider {
 
   void toggleTask(String id) {
     final task = _tasks.byId(id);
-    if (task != null) _tasks.put(task.copyWith(isCompleted: !task.isCompleted));
+    if (task == null) return;
+    // copyWith cannot clear completedBy, so rebuild the item.
+    _tasks.put(TaskItem(
+      id: task.id,
+      title: task.title,
+      isCompleted: !task.isCompleted,
+      assignedTo: task.assignedTo,
+      dueDate: task.dueDate,
+      completedBy: task.isCompleted ? null : dataStore.currentUid,
+    ));
   }
 
-  void deleteTask(String id) => _tasks.remove(id);
+  TaskItem? deleteTask(String id) => _tasks.remove(id);
+  void restoreTask(TaskItem t) => _tasks.put(t);
 
   // Shopping
-  void addShoppingItem(String name, {String category = 'market', required String addedBy}) {
+  static const maxQuantity = 99;
+
+  void addShoppingItem(String name, {String category = 'market', int quantity = 1, required String addedBy}) {
     _shopping.put(ShoppingItem(
       id: const Uuid().v4(),
       name: name,
       category: category,
       addedBy: addedBy,
+      quantity: quantity.clamp(1, maxQuantity),
       isBought: false,
     ));
   }
 
-  void toggleShoppingItem(String id) {
+  void setShoppingQuantity(String id, int quantity) {
     final item = _shopping.byId(id);
-    if (item != null) _shopping.put(item.copyWith(isBought: !item.isBought));
+    if (item == null) return;
+    _shopping.put(item.copyWith(quantity: quantity.clamp(1, maxQuantity)));
   }
 
-  void deleteShoppingItem(String id) => _shopping.remove(id);
+  int get boughtCount => shoppingList.where((s) => s.isBought).length;
+
+  /// Removes every bought item and returns them (for "undo").
+  List<ShoppingItem> clearBought() => [
+        for (final item in shoppingList.where((s) => s.isBought).toList())
+          if (_shopping.remove(item.id) case final removed?) removed,
+      ];
+
+  void restoreShoppingItems(List<ShoppingItem> items) {
+    for (final item in items) {
+      _shopping.put(item);
+    }
+  }
+
+  void toggleShoppingItem(String id) {
+    final item = _shopping.byId(id);
+    if (item == null) return;
+    _shopping.put(ShoppingItem(
+      id: item.id,
+      name: item.name,
+      isBought: !item.isBought,
+      category: item.category,
+      addedBy: item.addedBy,
+      quantity: item.quantity,
+      completedBy: item.isBought ? null : dataStore.currentUid,
+    ));
+  }
+
+  ShoppingItem? deleteShoppingItem(String id) => _shopping.remove(id);
+  void restoreShoppingItem(ShoppingItem s) => _shopping.put(s);
 
   @override
   void dispose() {

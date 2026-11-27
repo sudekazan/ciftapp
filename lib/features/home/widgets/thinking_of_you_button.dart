@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/models/pulse_kind.dart';
 import '../../../core/premium/limits.dart';
 import '../../../core/premium/premium_gate.dart';
 import '../../../core/providers/app_state_provider.dart';
@@ -14,8 +15,7 @@ class ThinkingOfYouButton extends StatefulWidget {
   State<ThinkingOfYouButton> createState() => _ThinkingOfYouButtonState();
 }
 
-class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
-    with SingleTickerProviderStateMixin {
+class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
   bool _recentlyTapped = false;
@@ -24,10 +24,7 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
+    _animController = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
     _scaleAnimation = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.25), weight: 30),
       TweenSequenceItem(tween: Tween(begin: 1.25, end: 0.95), weight: 30),
@@ -42,7 +39,14 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
     super.dispose();
   }
 
-  Future<void> _onTapHeart() async {
+  static bool _isNightFor(int utcOffsetMinutes) {
+    final hour = DateTime.now().toUtc().add(Duration(minutes: utcOffsetMinutes)).hour;
+    return hour >= 23 || hour < 7;
+  }
+
+  Future<void> _onTapHeart() => _send(PulseKind.heart);
+
+  Future<void> _send(PulseKind kind) async {
     final appState = Provider.of<AppStateProvider>(context, listen: false);
     // Nobody would receive it: invite instead of spending a free pulse.
     if (!appState.currentUser.isPaired) {
@@ -58,7 +62,7 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
       return;
     }
     _animController.forward(from: 0.0);
-    await appState.triggerThinkingOfYou();
+    await appState.triggerThinkingOfYou(kind: kind);
     if (!mounted) return;
 
     setState(() => _recentlyTapped = true);
@@ -72,7 +76,15 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
           children: [
             const Icon(Icons.favorite_rounded, color: Colors.white, size: 20),
             const SizedBox(width: 8),
-            Expanded(child: Text(AppLocalizations.of(context).text('pulse_sent'))),
+            Expanded(
+              child: Text(
+                kind == PulseKind.heart
+                    ? AppLocalizations.of(context).text('pulse_sent')
+                    : AppLocalizations.of(context).textf('pulse_kind_sent', {
+                        'signal': '${AppLocalizations.of(context).text(kind.labelKey)} ${kind.emoji}',
+                      }),
+              ),
+            ),
           ],
         ),
         backgroundColor: AppColors.primary,
@@ -83,7 +95,9 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
     );
   }
 
-  void _showReceivedThinkingOfYouDialog(BuildContext context, String partnerName) {
+  void _showReceivedThinkingOfYouDialog(BuildContext context, String partnerName, PulseKind kind) {
+    final l10n = AppLocalizations.of(context);
+    final isHeart = kind == PulseKind.heart;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -94,21 +108,20 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
           children: [
             Container(
               padding: const EdgeInsets.all(18),
-              decoration: const BoxDecoration(
-                gradient: AppColors.heartGradient,
-                shape: BoxShape.circle,
-              ),
+              decoration: const BoxDecoration(gradient: AppColors.heartGradient, shape: BoxShape.circle),
               child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 44),
             ),
             const SizedBox(height: 16),
             Text(
-              AppLocalizations.of(context).textf('pulse_received_title', {'name': partnerName}),
+              isHeart
+                  ? l10n.textf('pulse_received_title', {'name': partnerName})
+                  : '${l10n.textf('pulse_kind_received_${kind.id}', {'name': partnerName})} ${kind.emoji}',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              AppLocalizations.of(context).textf('pulse_received_body', {'name': partnerName}),
+              l10n.textf(isHeart ? 'pulse_received_body' : 'pulse_kind_received_body', {'name': partnerName}),
               style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textSecondaryOf(context)),
               textAlign: TextAlign.center,
             ),
@@ -143,7 +156,11 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
       _lastSeenPulse = user.lastThinkingOfYou;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _showReceivedThinkingOfYouDialog(context, user.lastThinkingSender!);
+          _showReceivedThinkingOfYouDialog(
+            context,
+            user.lastThinkingSender ?? AppLocalizations.of(context).text('partner_fallback'),
+            appState.lastPulseKind,
+          );
         }
       });
     }
@@ -153,16 +170,10 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCardBg : Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkDivider : AppColors.divider,
-        ),
+        border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
         boxShadow: [
           if (!isDark)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 16, offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -170,71 +181,112 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.text('thinking_of_you'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.text('thinking_of_you'),
+                      style: theme.textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.text(isPaired ? 'thinking_of_you_sub' : 'solo_pulse_hint'),
-                    style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
-                  ),
-                  if (isPaired && !user.isPremium) ...[
                     const SizedBox(height: 4),
                     Text(
-                      l10n.textf('pulse_remaining', {
-                        'n': (Limits.freeDailyPulses - appState.pulsesSentToday).clamp(0, Limits.freeDailyPulses),
-                      }),
-                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11, color: AppColors.primary),
+                      l10n.text(isPaired ? 'thinking_of_you_sub' : 'solo_pulse_hint'),
+                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
                     ),
+                    // Late at night for the partner: the pulse may be seen in the morning.
+                    if (isPaired && appState.hasPartnerTimeZone && _isNightFor(appState.partnerUtcOffsetMinutes)) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.textf('pulse_partner_night', {'name': user.partnerName ?? l10n.text('partner_fallback')}),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 11,
+                          color: AppColors.textSecondaryOf(context),
+                        ),
+                      ),
+                    ],
+                    if (isPaired && !user.isPremium) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.textf('pulse_remaining', {
+                          'n': (Limits.freeDailyPulses - appState.pulsesSentToday).clamp(0, Limits.freeDailyPulses),
+                        }),
+                        style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11, color: AppColors.primaryDark),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
           ),
           const SizedBox(height: 20),
 
           // Glowing Pulsating Heart
-          GestureDetector(
-            key: const Key('pulse_heart'),
-            onTap: _onTapHeart,
-            child: ScaleTransition(
-              scale: _scaleAnimation,
-              child: Opacity(
-                opacity: isPaired ? 1 : 0.45,
-                child: Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: AppColors.heartGradient,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: _recentlyTapped ? 0.6 : 0.35),
-                        blurRadius: _recentlyTapped ? 30 : 20,
-                        spreadRadius: _recentlyTapped ? 6 : 2,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.favorite_rounded,
-                      color: Colors.white,
-                      size: 52,
+          Semantics(
+            button: true,
+            label: l10n.text('pulse_heart_a11y'),
+            hint: l10n.text(isPaired ? 'thinking_of_you_sub' : 'solo_pulse_hint'),
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: const Key('pulse_heart'),
+              onTap: _onTapHeart,
+              child: ScaleTransition(
+                scale: _scaleAnimation,
+                child: Opacity(
+                  opacity: isPaired ? 1 : 0.45,
+                  child: Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: AppColors.heartGradient,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: _recentlyTapped ? 0.6 : 0.35),
+                          blurRadius: _recentlyTapped ? 30 : 20,
+                          spreadRadius: _recentlyTapped ? 6 : 2,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
+                    child: const Center(child: Icon(Icons.favorite_rounded, color: Colors.white, size: 52)),
                   ),
                 ),
               ),
             ),
           ),
           const SizedBox(height: 16),
+
+          // Ready-made signals (same daily limit as the heart).
+          if (isPaired) ...[
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final kind in PulseKind.quick)
+                  ActionChip(
+                    key: Key('pulse_${kind.id}'),
+                    avatar: Text(kind.emoji, style: const TextStyle(fontSize: 16)),
+                    label: Text(l10n.text(kind.labelKey)),
+                    onPressed: () => _send(kind),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+
+          if (isPaired && appState.partnerPulsesToday > 0) ...[
+            Text(
+              l10n.textf('pulse_partner_count', {
+                'name': user.partnerName ?? l10n.text('partner_fallback'),
+                'n': appState.partnerPulsesToday,
+              }),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 10),
+          ],
 
           // Status indicator
           if (user.lastThinkingOfYou != null)

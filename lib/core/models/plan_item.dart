@@ -41,12 +41,16 @@ class TaskItem {
   final String? assignedTo; // 'me', 'partner', 'both'
   final DateTime? dueDate;
 
+  /// Uid of the partner who completed it (for the optional "done" push).
+  final String? completedBy;
+
   TaskItem({
     required this.id,
     required this.title,
     this.isCompleted = false,
     this.assignedTo = 'both',
     this.dueDate,
+    this.completedBy,
   });
 
   TaskItem copyWith({
@@ -55,6 +59,7 @@ class TaskItem {
     bool? isCompleted,
     String? assignedTo,
     DateTime? dueDate,
+    String? completedBy,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -62,6 +67,7 @@ class TaskItem {
       isCompleted: isCompleted ?? this.isCompleted,
       assignedTo: assignedTo ?? this.assignedTo,
       dueDate: dueDate ?? this.dueDate,
+      completedBy: completedBy ?? this.completedBy,
     );
   }
 }
@@ -73,12 +79,20 @@ class ShoppingItem {
   final String category; // 'market', 'home', 'other'
   final String addedBy;
 
+  /// How many (1 = no quantity shown).
+  final int quantity;
+
+  /// Uid of the partner who bought it (for the optional "bought" push).
+  final String? completedBy;
+
   ShoppingItem({
     required this.id,
     required this.name,
     this.isBought = false,
     this.category = 'market',
     required this.addedBy,
+    this.quantity = 1,
+    this.completedBy,
   });
 
   ShoppingItem copyWith({
@@ -87,6 +101,8 @@ class ShoppingItem {
     bool? isBought,
     String? category,
     String? addedBy,
+    int? quantity,
+    String? completedBy,
   }) {
     return ShoppingItem(
       id: id ?? this.id,
@@ -94,6 +110,8 @@ class ShoppingItem {
       isBought: isBought ?? this.isBought,
       category: category ?? this.category,
       addedBy: addedBy ?? this.addedBy,
+      quantity: quantity ?? this.quantity,
+      completedBy: completedBy ?? this.completedBy,
     );
   }
 }

@@ -5,6 +5,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/plans_provider.dart';
+import '../../../core/widgets/undo_snackbar.dart';
+import '../../../core/models/plan_item.dart';
 
 class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
@@ -46,6 +48,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
     final titleController = TextEditingController();
     final descController = TextEditingController();
     DateTime selectedDate = DateTime.now().add(const Duration(days: 1));
+    TimeOfDay? selectedTime;
 
     showDialog(
       context: context,
@@ -77,12 +80,33 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                       final picked = await showDatePicker(
                         context: context,
                         initialDate: selectedDate,
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                        firstDate: DateUtils.dateOnly(DateTime.now()),
+                        lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
                       );
                       if (picked != null) {
                         setModalState(() => selectedDate = picked);
                       }
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    tileColor: isDark ? AppColors.darkSurface : AppColors.background,
+                    leading: const Icon(Icons.schedule_rounded, color: AppColors.primary),
+                    title: Text(selectedTime == null ? _t.text('event_add_time') : selectedTime!.format(context)),
+                    trailing: selectedTime == null
+                        ? null
+                        : IconButton(
+                            tooltip: _t.text('event_remove_time'),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () => setModalState(() => selectedTime = null),
+                          ),
+                    onTap: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: selectedTime ?? const TimeOfDay(hour: 19, minute: 0),
+                      );
+                      if (picked != null) setModalState(() => selectedTime = picked);
                     },
                   ),
                 ],
@@ -93,9 +117,12 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               ElevatedButton(
                 onPressed: () {
                   if (titleController.text.trim().isNotEmpty) {
+                    final day = DateUtils.dateOnly(selectedDate);
                     Provider.of<PlansProvider>(context, listen: false).addEvent(
                       titleController.text.trim(),
-                      selectedDate,
+                      selectedTime == null
+                          ? day
+                          : day.add(Duration(hours: selectedTime!.hour, minutes: selectedTime!.minute)),
                       description: descController.text.trim().isNotEmpty ? descController.text.trim() : null,
                     );
                     Navigator.pop(ctx);
@@ -113,6 +140,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
   void _showAddTaskDialog() {
     final titleController = TextEditingController();
     String assignedTo = 'both';
+    DateTime? dueDate;
     // A task can't go to a partner who hasn't joined yet.
     final isPaired = Provider.of<AppStateProvider>(context, listen: false).currentUser.isPaired;
 
@@ -142,6 +170,32 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                     if (val != null) setModalState(() => assignedTo = val);
                   },
                 ),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.event_rounded, color: AppColors.primary),
+                  title: Text(
+                    dueDate == null
+                        ? _t.text('task_add_due')
+                        : _t.textf('task_due', {'date': DateFormat('d MMMM', _lang).format(dueDate!)}),
+                  ),
+                  trailing: dueDate == null
+                      ? null
+                      : IconButton(
+                          tooltip: _t.text('event_remove_time'),
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () => setModalState(() => dueDate = null),
+                        ),
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: dueDate ?? DateTime.now(),
+                      firstDate: DateUtils.dateOnly(DateTime.now()),
+                      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                    );
+                    if (picked != null) setModalState(() => dueDate = picked);
+                  },
+                ),
               ],
             ),
             actions: [
@@ -149,10 +203,10 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               ElevatedButton(
                 onPressed: () {
                   if (titleController.text.trim().isNotEmpty) {
-                    Provider.of<PlansProvider>(context, listen: false).addTask(
-                      titleController.text.trim(),
-                      assignedTo: assignedTo,
-                    );
+                    Provider.of<PlansProvider>(
+                      context,
+                      listen: false,
+                    ).addTask(titleController.text.trim(), assignedTo: assignedTo, dueDate: dueDate);
                     Navigator.pop(ctx);
                   }
                 },
@@ -168,6 +222,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
   void _showAddShoppingDialog() {
     final nameController = TextEditingController();
     String category = 'market';
+    int quantity = 1;
 
     showDialog(
       context: context,
@@ -195,6 +250,8 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                     if (val != null) setModalState(() => category = val);
                   },
                 ),
+                const SizedBox(height: 12),
+                _QuantityStepper(value: quantity, onChanged: (n) => setModalState(() => quantity = n)),
               ],
             ),
             actions: [
@@ -206,6 +263,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                     Provider.of<PlansProvider>(context, listen: false).addShoppingItem(
                       nameController.text.trim(),
                       category: category,
+                      quantity: quantity,
                       addedBy: appState.currentUser.name,
                     );
                     Navigator.pop(ctx);
@@ -245,11 +303,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [
-          _buildCalendarTab(theme, isDark),
-          _buildTasksTab(theme, isDark),
-          _buildShoppingTab(theme, isDark),
-        ],
+        children: [_buildCalendarTab(theme, isDark), _buildTasksTab(theme, isDark), _buildShoppingTab(theme, isDark)],
       ),
       floatingActionButton: FloatingActionButton.extended(
         // Tabs live in one IndexedStack: each FAB needs its own hero tag.
@@ -272,11 +326,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
           children: [
             Icon(icon, size: 52, color: AppColors.textSecondaryOf(context)),
             const SizedBox(height: 12),
-            Text(
-              message,
-              style: theme.textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
+            Text(message, style: theme.textTheme.bodyMedium, textAlign: TextAlign.center),
           ],
         ),
       ),
@@ -295,43 +345,68 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
     final events = plansProvider.events;
     final user = Provider.of<AppStateProvider>(context).currentUser;
     final reunion = _upcomingReunion(user.nextReunionDate);
-    final pinned = reunion == null ? 0 : 1;
 
     if (events.isEmpty && reunion == null) {
       return _buildEmptyState(theme, Icons.event_note_rounded, _t.text('events_empty'));
     }
 
-    return ListView.builder(
+    final today = DateUtils.dateOnly(DateTime.now());
+    final sorted = [...events]..sort((a, b) => a.date.compareTo(b.date));
+    final upcoming = sorted.where((e) => !e.date.isBefore(today)).toList();
+    final past = sorted.where((e) => e.date.isBefore(today)).toList().reversed.toList();
+
+    Widget eventCard(CalendarEvent event) {
+      final hasTime = event.date.hour != 0 || event.date.minute != 0;
+      return _buildDateCard(
+        theme,
+        isDark,
+        date: event.date,
+        title: event.title,
+        description: event.description,
+        dateText: hasTime
+            ? '${DateFormat('d MMMM yyyy, EEEE', _lang).format(event.date)} · ${DateFormat.Hm(_lang).format(event.date)}'
+            : DateFormat('d MMMM yyyy, EEEE', _lang).format(event.date),
+        trailing: IconButton(
+          tooltip: _t.text('delete'),
+          icon: Icon(Icons.delete_outline_rounded, color: AppColors.textSecondaryOf(context), size: 20),
+          onPressed: () {
+            final removed = plansProvider.deleteEvent(event.id);
+            if (removed != null) showUndoSnackBar(context, () => plansProvider.restoreEvent(removed));
+          },
+        ),
+      );
+    }
+
+    return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-      itemCount: events.length + pinned,
-      itemBuilder: (context, index) {
-        if (reunion != null && index == 0) {
-          final place = user.reunionLocation;
-          return _buildDateCard(
+      children: [
+        if (reunion != null)
+          _buildDateCard(
             theme,
             isDark,
             date: reunion,
             label: _t.text('next_reunion'),
-            title: place != null && place.isNotEmpty ? place : _t.text('reunion_default_place'),
-            dateText: '${DateFormat('d MMMM yyyy, EEEE', _lang).format(reunion)} · '
+            title: user.reunionLocation != null && user.reunionLocation!.isNotEmpty
+                ? user.reunionLocation!
+                : _t.text('reunion_default_place'),
+            dateText:
+                '${DateFormat('d MMMM yyyy, EEEE', _lang).format(reunion)} · '
                 '${DateFormat.Hm(_lang).format(reunion)}',
-          );
-        }
-
-        final event = events[index - pinned];
-        return _buildDateCard(
-          theme,
-          isDark,
-          date: event.date,
-          title: event.title,
-          description: event.description,
-          dateText: DateFormat('d MMMM yyyy, EEEE', _lang).format(event.date),
-          trailing: IconButton(
-            icon: Icon(Icons.delete_outline_rounded, color: AppColors.textSecondaryOf(context), size: 20),
-            onPressed: () => plansProvider.deleteEvent(event.id),
           ),
-        );
-      },
+        ...upcoming.map(eventCard),
+        if (past.isNotEmpty)
+          Theme(
+            data: theme.copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: Text(
+                _t.textf('events_past', {'n': past.length}),
+                style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textSecondaryOf(context)),
+              ),
+              children: past.map(eventCard).toList(),
+            ),
+          ),
+      ],
     );
   }
 
@@ -354,27 +429,16 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
           children: [
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.primarySoft,
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(16)),
               child: Column(
                 children: [
                   Text(
                     '${date.day}',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.primary),
                   ),
                   Text(
                     DateFormat('MMM', _lang).format(date),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryDark,
-                    ),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primaryDark),
                   ),
                 ],
               ),
@@ -389,24 +453,20 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                       children: [
                         Icon(Icons.flight_rounded, size: 14, color: labelColor),
                         const SizedBox(width: 4),
-                        Text(
-                          label,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: labelColor),
+                        Flexible(
+                          child: Text(
+                            label,
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: labelColor),
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
                   ],
-                  Text(
-                    title,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                  ),
+                  Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                   if (description != null) ...[
                     const SizedBox(height: 4),
-                    Text(
-                      description,
-                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
-                    ),
+                    Text(description, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
                   ],
                   const SizedBox(height: 6),
                   Text(
@@ -459,16 +519,31 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               ),
             ),
             subtitle: Text(
-              _t.text(switch (plansProvider.assigneeOf(task)) {
-                'me' => 'task_assigned_me',
-                'partner' => 'task_assigned_partner',
-                _ => 'task_assigned_both',
-              }),
-              style: const TextStyle(fontSize: 12),
+              [
+                _t.text(switch (plansProvider.assigneeOf(task)) {
+                  'me' => 'task_assigned_me',
+                  'partner' => 'task_assigned_partner',
+                  _ => 'task_assigned_both',
+                }),
+                if (task.dueDate != null)
+                  _t.textf('task_due', {'date': DateFormat('d MMMM', _lang).format(task.dueDate!)}),
+              ].join(' · '),
+              style: TextStyle(
+                fontSize: 12,
+                color:
+                    !task.isCompleted &&
+                        task.dueDate != null &&
+                        task.dueDate!.isBefore(DateUtils.dateOnly(DateTime.now()))
+                    ? Colors.redAccent
+                    : null,
+              ),
             ),
             trailing: IconButton(
               icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondaryOf(context)),
-              onPressed: () => plansProvider.deleteTask(task.id),
+              onPressed: () {
+                final removed = plansProvider.deleteTask(task.id);
+                if (removed != null) showUndoSnackBar(context, () => plansProvider.restoreTask(removed));
+              },
             ),
           ),
         );
@@ -484,15 +559,40 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
       return _buildEmptyState(theme, Icons.shopping_bag_outlined, _t.text('shopping_empty'));
     }
 
+    final bought = plansProvider.boughtCount;
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-      itemCount: items.length,
+      itemCount: items.length + (bought > 0 ? 1 : 0),
       itemBuilder: (context, index) {
+        if (bought > 0) {
+          if (index == 0) {
+            return Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('clear_bought'),
+                onPressed: () {
+                  final removed = plansProvider.clearBought();
+                  if (removed.isEmpty) return;
+                  showUndoSnackBar(
+                    context,
+                    () => plansProvider.restoreShoppingItems(removed),
+                    message: _t.textf('shopping_cleared', {'n': removed.length}),
+                  );
+                },
+                icon: const Icon(Icons.cleaning_services_outlined, size: 18),
+                label: Text(_t.textf('shopping_clear_bought', {'n': bought})),
+              ),
+            );
+          }
+          index--;
+        }
         final item = items[index];
 
         return Card(
           child: ListTile(
+            onLongPress: () => _editShoppingQuantity(item),
             leading: IconButton(
+              tooltip: _t.textf(item.isBought ? 'a11y_mark_not_bought' : 'a11y_mark_bought', {'title': item.name}),
               icon: Icon(
                 item.isBought ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
                 color: item.isBought ? AppColors.accentTeal : AppColors.textSecondaryOf(context),
@@ -501,7 +601,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               onPressed: () => plansProvider.toggleShoppingItem(item.id),
             ),
             title: Text(
-              item.name,
+              item.quantity > 1 ? _t.textf('shopping_qty_name', {'name': item.name, 'n': item.quantity}) : item.name,
               style: TextStyle(
                 decoration: item.isBought ? TextDecoration.lineThrough : null,
                 color: item.isBought ? AppColors.textSecondaryOf(context) : null,
@@ -519,13 +619,83 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               }),
               style: const TextStyle(fontSize: 12),
             ),
-            trailing: IconButton(
-              icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondaryOf(context)),
-              onPressed: () => plansProvider.deleteShoppingItem(item.id),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: _t.text('shopping_qty_edit'),
+                  icon: Icon(Icons.exposure_rounded, size: 20, color: AppColors.textSecondaryOf(context)),
+                  onPressed: () => _editShoppingQuantity(item),
+                ),
+                IconButton(
+                  tooltip: _t.text('delete'),
+                  icon: Icon(Icons.delete_outline_rounded, size: 20, color: AppColors.textSecondaryOf(context)),
+                  onPressed: () {
+                    final removed = plansProvider.deleteShoppingItem(item.id);
+                    if (removed != null) showUndoSnackBar(context, () => plansProvider.restoreShoppingItem(removed));
+                  },
+                ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Future<void> _editShoppingQuantity(ShoppingItem item) async {
+    var quantity = item.quantity;
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => AlertDialog(
+          title: Text(item.name),
+          content: _QuantityStepper(value: quantity, onChanged: (n) => setModalState(() => quantity = n)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, quantity), child: Text(_t.text('save'))),
+          ],
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      Provider.of<PlansProvider>(context, listen: false).setShoppingQuantity(item.id, result);
+    }
+  }
+}
+
+/// "Adet: − 2 +"
+class _QuantityStepper extends StatelessWidget {
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  const _QuantityStepper({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(l10n.text('shopping_qty_label'), style: const TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        IconButton(
+          key: const Key('qty_minus'),
+          tooltip: l10n.text('shopping_qty_less'),
+          onPressed: value > 1 ? () => onChanged(value - 1) : null,
+          icon: const Icon(Icons.remove_circle_outline_rounded),
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text('$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        ),
+        IconButton(
+          key: const Key('qty_plus'),
+          tooltip: l10n.text('shopping_qty_more'),
+          onPressed: value < PlansProvider.maxQuantity ? () => onChanged(value + 1) : null,
+          icon: const Icon(Icons.add_circle_outline_rounded),
+        ),
+      ],
     );
   }
 }
