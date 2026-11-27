@@ -97,9 +97,13 @@ A big update for Yanyana!
 • Bug fixes and safer account deletion
 ```
 
-### Yayın günü
-- [ ] Yeni sürüm mağazada yayınlanınca: `firebase deploy --only firestore:rules` (eski sürüm yeni kurallarla zaman kapsülü ekleyemez, bu yüzden kurallar sona kaldı).
-- [ ] `docs/davet.html` içindeki `APP_STORE_ID` dolduruldu.
+### App Store reddi (1.0.1 build 3, 2026-11-02) ve düzeltmeler
+- [ ] 2.3.10: Ekran görüntüleri yenilenecek. Eskileri yapay mockup, uygulamanın gerçek ekranlarını göstermiyor. Yeniler gerçek uygulamadan (iPhone ve iPad) alınacak, Google Play ya da Android izi olmayacak.
+- [ ] 2.1(a): Demo içerik. Test cihazında içi dolu bir çift alanı (fotoğraflı anılar, notlar, kapsül, cevaplar, planlar) hazırla, partnersiz bırak, `CFT-` kodunu inceleme notuna yaz. İnceleme bitince alanı yeniden boşalt.
+- [x] 4 (Apple ile giriş düğmesi): 2026-11-04'te resmi `SignInWithAppleButton`'a geçildi.
+- [x] Kurallar, index ve fonksiyonlar deploy edildi (2026-11-27). Uygulama henüz yayında olmadığı için eski sürüm uyumu sorun değil.
+- [x] `docs/davet.html` içindeki `APP_STORE_ID` = `id6825781865`.
+- İlk yayın olduğu için App Store "Yenilikler" alanı bu sürümde kullanılmaz; metin bir sonraki güncellemede kullanılır.
 
 ## Son uçtan uca test (TestFlight / kapalı test, iki cihaz)
 - [ ] Cihaz A eşleşmeden önce: kurulumdan sonra paywall açılmaz; kalp, saat, günün sorusu ve testler davet gösterir, sinyal hakkı düşmez
