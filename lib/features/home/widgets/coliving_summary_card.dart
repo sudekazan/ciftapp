@@ -28,17 +28,20 @@ class ColivingSummaryCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: isDark ? AppColors.darkCardBg : Colors.white,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isDark ? AppColors.darkDivider : AppColors.divider,
-            ),
+            border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // Wraps to a second line at large text sizes instead of overflowing.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
@@ -51,10 +54,7 @@ class ColivingSummaryCard extends StatelessWidget {
                       const SizedBox(width: 10),
                       Text(
                         l10n.text('pending_tasks'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                     ],
                   ),
@@ -69,60 +69,53 @@ class ColivingSummaryCard extends StatelessWidget {
               if (tasks.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: Text(
-                      l10n.text('no_pending_tasks'),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
+                  child: Center(child: Text(l10n.text('no_pending_tasks'), style: theme.textTheme.bodyMedium)),
                 )
               else
                 ...tasks.map(
                   (task) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: InkWell(
-                      onTap: () => plansProvider.toggleTask(task.id),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                        child: Row(
-                          children: [
-                            Icon(
-                              task.isCompleted
-                                  ? Icons.check_box_rounded
-                                  : Icons.check_box_outline_blank_rounded,
-                              color: task.isCompleted ? AppColors.primary : AppColors.textSecondaryOf(context),
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                task.title,
-                                style: TextStyle(
-                                  decoration: task.isCompleted ? TextDecoration.lineThrough : null,
-                                  color: task.isCompleted
-                                      ? (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary)
-                                      : (isDark ? Colors.white : AppColors.textPrimary),
-                                  fontWeight: FontWeight.w500,
+                    child: Semantics(
+                      checked: task.isCompleted,
+                      child: InkWell(
+                        onTap: () => plansProvider.toggleTask(task.id),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                          child: Row(
+                            children: [
+                              Icon(
+                                task.isCompleted ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                                color: task.isCompleted ? AppColors.primary : AppColors.textSecondaryOf(context),
+                                size: 22,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  task.title,
+                                  style: TextStyle(
+                                    decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                                    color: task.isCompleted
+                                        ? (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary)
+                                        : (isDark ? Colors.white : AppColors.textPrimary),
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: isDark ? AppColors.darkSurface : AppColors.divider,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                switch (plansProvider.assigneeOf(task)) {
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppColors.darkSurface : AppColors.divider,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(switch (plansProvider.assigneeOf(task)) {
                                   'me' => l10n.text('you'),
                                   'partner' => partnerName,
                                   _ => l10n.text('shared'),
-                                },
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                                }, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -140,17 +133,20 @@ class ColivingSummaryCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: isDark ? AppColors.darkCardBg : Colors.white,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isDark ? AppColors.darkDivider : AppColors.divider,
-            ),
+            border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // Wraps to a second line at large text sizes instead of overflowing.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
@@ -161,11 +157,10 @@ class ColivingSummaryCard extends StatelessWidget {
                         child: const Icon(Icons.shopping_basket_rounded, color: AppColors.secondary, size: 20),
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        l10n.text('shopping_summary'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                      Flexible(
+                        child: Text(
+                          l10n.text('shopping_summary'),
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                       ),
                     ],
@@ -178,11 +173,7 @@ class ColivingSummaryCard extends StatelessWidget {
                     ),
                     child: Text(
                       '${plansProvider.pendingShoppingCount} ${l10n.text('items_to_buy')}',
-                      style: const TextStyle(
-                        color: AppColors.accentTeal,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(color: AppColors.accentTeal, fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -191,26 +182,23 @@ class ColivingSummaryCard extends StatelessWidget {
               ...shopping.map(
                 (item) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: InkWell(
-                    onTap: () => plansProvider.toggleShoppingItem(item.id),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.circle_outlined, color: AppColors.secondary, size: 18),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              item.name,
-                              style: const TextStyle(fontWeight: FontWeight.w500),
+                  child: Semantics(
+                    checked: item.isBought,
+                    child: InkWell(
+                      onTap: () => plansProvider.toggleShoppingItem(item.id),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.circle_outlined, color: AppColors.secondary, size: 18),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(item.name, style: const TextStyle(fontWeight: FontWeight.w500)),
                             ),
-                          ),
-                          Text(
-                            item.addedBy,
-                            style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11),
-                          ),
-                        ],
+                            Text(item.addedBy, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11)),
+                          ],
+                        ),
                       ),
                     ),
                   ),

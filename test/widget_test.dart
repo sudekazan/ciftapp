@@ -25,7 +25,8 @@ void main() {
   });
 
   testWidgets('InitialSetupScreen follows 4-step sequence: Name -> Start Date -> Mode -> Pairing Space', (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({'ciftapp_setup_completed': false});
+    // The first launch follows the device language; these texts are Turkish.
+    SharedPreferences.setMockInitialValues({'ciftapp_setup_completed': false, 'ciftapp_language': 'tr'});
 
     await tester.pumpWidget(
       MultiProvider(
@@ -96,12 +97,33 @@ void main() {
     expect(prefs.getBool('ciftapp_paired_paywall_shown'), isNull);
   });
 
-  testWidgets('a dismissible paywall is shown once after pairing', (WidgetTester tester) async {
+  testWidgets('pairing is celebrated first, without a paywall', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({
       'ciftapp_setup_completed': true,
+      'ciftapp_language': 'tr',
       'ciftapp_user_name': 'Sude',
       'ciftapp_is_paired': true,
       'ciftapp_partner_name': 'Ali',
+    });
+
+    await tester.pumpWidget(MultiProvider(providers: appProviders(), child: const CiftApp()));
+    await pumpFor(tester, 4000);
+
+    expect(find.text('Eşleştiniz! 🎉'), findsOneWidget);
+    expect(find.byType(PaywallScreen), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('ciftapp_paired_celebrated_at'), isNotNull);
+  });
+
+  testWidgets('a dismissible paywall is shown once on a later visit after pairing', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({
+      'ciftapp_setup_completed': true,
+      'ciftapp_language': 'tr',
+      'ciftapp_user_name': 'Sude',
+      'ciftapp_is_paired': true,
+      'ciftapp_partner_name': 'Ali',
+      // Celebrated yesterday.
+      'ciftapp_paired_celebrated_at': DateTime.now().subtract(const Duration(days: 1)).toIso8601String(),
     });
 
     await tester.pumpWidget(MultiProvider(providers: appProviders(), child: const CiftApp()));
@@ -134,6 +156,7 @@ void main() {
   testWidgets('without a partner the pulse invites instead of spending a free signal', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({
       'ciftapp_setup_completed': true,
+      'ciftapp_language': 'tr',
       'ciftapp_user_name': 'Sude',
       'ciftapp_mode': 'long_distance',
     });

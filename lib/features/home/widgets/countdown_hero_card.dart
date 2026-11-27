@@ -2,10 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/providers/memories_provider.dart';
+import '../../memories/screens/add_memory_screen.dart';
 
 class CountdownHeroCard extends StatefulWidget {
   final VoidCallback? onOpenPlans;
@@ -19,9 +22,20 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
   AppLocalizations get _t => AppLocalizations.of(context);
   late Timer _timer;
 
+  static const _dismissedKey = 'ciftapp_reunion_memory_dismissed';
+
+  /// How long after the reunion the "add a memory" suggestion is shown.
+  static const suggestionDays = 7;
+
+  /// The reunion (ISO) whose memory suggestion was closed.
+  String? _dismissedReunion;
+
   @override
   void initState() {
     super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      if (mounted) setState(() => _dismissedReunion = prefs.getString(_dismissedKey));
+    });
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -33,8 +47,29 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
     super.dispose();
   }
 
+  /// Within [suggestionDays] after the reunion, until closed or a memory of
+  /// that day (or later) was added.
+  bool _shouldSuggestMemory(DateTime reunion) {
+    if (_dismissedReunion == reunion.toIso8601String()) return false;
+    final now = DateTime.now();
+    if (now.difference(reunion) > const Duration(days: suggestionDays)) return false;
+    final day = DateTime(reunion.year, reunion.month, reunion.day);
+    final memories = Provider.of<MemoriesProvider>(context).memories;
+    return !memories.any((m) => !m.date.isBefore(day));
+  }
+
+  Future<void> _dismissSuggestion(DateTime reunion) async {
+    setState(() => _dismissedReunion = reunion.toIso8601String());
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_dismissedKey, reunion.toIso8601String());
+  }
+
   void _showEditReunionDialog(BuildContext context, UserModel user) {
-    DateTime selectedDate = user.nextReunionDate ?? DateTime.now().add(const Duration(days: 14));
+    final saved = user.nextReunionDate;
+    // Geçmiş bir tarih tarih seçicinin alt sınırının (bugün) altında kalır, o yüzden ileri bir tarihle başla.
+    DateTime selectedDate = (saved != null && saved.isAfter(DateTime.now()))
+        ? saved
+        : DateTime.now().add(const Duration(days: 14));
     final locController = TextEditingController(text: user.reunionLocation ?? '');
     final appState = Provider.of<AppStateProvider>(context, listen: false);
 
@@ -64,7 +99,10 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(_t.text('reunion_datetime_label'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                Text(
+                  _t.text('reunion_datetime_label'),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 6),
                 ListTile(
                   tileColor: isDark ? AppColors.darkSurface : AppColors.primarySoft,
@@ -104,12 +142,23 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
               ],
             ),
             actions: [
+              if (user.nextReunionDate != null)
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                  onPressed: () async {
+                    await appState.clearReunion();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: Text(_t.text('reunion_remove')),
+                ),
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 onPressed: () async {
                   await appState.updateReunion(
                     date: selectedDate,
-                    location: locController.text.trim().isEmpty ? _t.text('reunion_default_place') : locController.text.trim(),
+                    location: locController.text.trim().isEmpty
+                        ? _t.text('reunion_default_place')
+                        : locController.text.trim(),
                   );
                   if (ctx.mounted) Navigator.pop(ctx);
                 },
@@ -131,24 +180,20 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
     final isDark = theme.brightness == Brightness.dark;
 
     final nextReunion = user.nextReunionDate;
-    if (nextReunion == null) {
-      return Container(
+    final hasPassed = nextReunion != null && !nextReunion.isAfter(DateTime.now());
+    if (nextReunion == null || hasPassed) {
+      final card = Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkCardBg : Colors.white,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: isDark ? AppColors.darkDivider : AppColors.divider,
-          ),
+          border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.primarySoft,
-                borderRadius: BorderRadius.circular(12),
-              ),
+              decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(12)),
               child: const Icon(Icons.flight_land_rounded, color: AppColors.primary, size: 22),
             ),
             const SizedBox(width: 12),
@@ -162,7 +207,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _t.text('reunion_none'),
+                    _t.text(hasPassed ? 'reunion_passed' : 'reunion_none'),
                     style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
                   ),
                 ],
@@ -174,6 +219,24 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
             ),
           ],
         ),
+      );
+      final reunion = nextReunion;
+      if (reunion == null || !_shouldSuggestMemory(reunion)) return card;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ReunionMemorySuggestion(
+            onAdd: () => openAddMemory(
+              context,
+              title: _t.text('reunion_memory_default_title'),
+              location: user.reunionLocation,
+              date: reunion,
+            ),
+            onDismiss: () => _dismissSuggestion(reunion),
+          ),
+          const SizedBox(height: 12),
+          card,
+        ],
       );
     }
 
@@ -190,9 +253,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCardBg : Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkDivider : AppColors.divider,
-        ),
+        border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,10 +266,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                      decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(10)),
                       child: const Icon(Icons.flight_land_rounded, color: AppColors.primary, size: 20),
                     ),
                     const SizedBox(width: 10),
@@ -218,10 +276,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                         children: [
                           Text(
                             l10n.text('next_reunion'),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
+                            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
                           ),
                           Row(
                             children: [
@@ -233,9 +288,12 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                                 ),
                               ),
                               const SizedBox(width: 4),
-                              GestureDetector(
-                                onTap: () => _showEditReunionDialog(context, user),
-                                child: const Icon(Icons.edit_note_rounded, size: 16, color: AppColors.primary),
+                              // The date button next to it has the label.
+                              ExcludeSemantics(
+                                child: GestureDetector(
+                                  onTap: () => _showEditReunionDialog(context, user),
+                                  child: const Icon(Icons.edit_note_rounded, size: 16, color: AppColors.primary),
+                                ),
                               ),
                             ],
                           ),
@@ -254,18 +312,23 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
           ),
           const SizedBox(height: 18),
 
-          // Countdown Units
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildUnitBox(theme, isDark, '$days', _t.text('unit_days')),
-              _buildColon(theme),
-              _buildUnitBox(theme, isDark, hours.toString().padLeft(2, '0'), _t.text('unit_hours')),
-              _buildColon(theme),
-              _buildUnitBox(theme, isDark, minutes.toString().padLeft(2, '0'), _t.text('unit_minutes')),
-              _buildColon(theme),
-              _buildUnitBox(theme, isDark, seconds.toString().padLeft(2, '0'), _t.text('unit_seconds')),
-            ],
+          // Countdown Units: one sentence for screen readers instead of a
+          // number that changes every second.
+          Semantics(
+            label: _t.textf('a11y_reunion_left', {'d': days, 'h': hours}),
+            excludeSemantics: true,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildUnitBox(theme, isDark, '$days', _t.text('unit_days')),
+                _buildColon(theme),
+                _buildUnitBox(theme, isDark, hours.toString().padLeft(2, '0'), _t.text('unit_hours')),
+                _buildColon(theme),
+                _buildUnitBox(theme, isDark, minutes.toString().padLeft(2, '0'), _t.text('unit_minutes')),
+                _buildColon(theme),
+                _buildUnitBox(theme, isDark, seconds.toString().padLeft(2, '0'), _t.text('unit_seconds')),
+              ],
+            ),
           ),
         ],
       ),
@@ -282,21 +345,27 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
         ),
         child: Column(
           children: [
-            Text(
-              value,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-                fontSize: 20,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                  fontSize: 20,
+                ),
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                ),
               ),
             ),
           ],
@@ -310,11 +379,61 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(
         ':',
-        style: TextStyle(
-          color: AppColors.primary.withValues(alpha: 0.6),
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-        ),
+        style: TextStyle(color: AppColors.primary.withValues(alpha: 0.6), fontSize: 20, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+}
+
+/// After a reunion: "Add a memory from this reunion".
+class _ReunionMemorySuggestion extends StatelessWidget {
+  final VoidCallback onAdd;
+  final VoidCallback onDismiss;
+
+  const _ReunionMemorySuggestion({required this.onAdd, required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCardBg : AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.add_a_photo_rounded, color: AppColors.primary, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.text('reunion_memory_title'),
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                const SizedBox(height: 2),
+                Text(l10n.text('reunion_memory_sub'), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12)),
+                const SizedBox(height: 6),
+                TextButton(
+                  key: const Key('reunion_memory_add'),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+                  onPressed: onAdd,
+                  child: Text(l10n.text('reunion_memory_btn'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.text('close'),
+            onPressed: onDismiss,
+            icon: Icon(Icons.close_rounded, color: AppColors.textSecondaryOf(context)),
+          ),
+        ],
       ),
     );
   }

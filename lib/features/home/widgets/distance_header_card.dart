@@ -7,6 +7,8 @@ import '../../../core/models/relationship_mode.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/services/invite_service.dart';
 import '../../auth/screens/pairing_screen.dart';
+import '../../auth/widgets/fresh_start_card.dart';
+import '../../profile/widgets/profile_avatar.dart';
 
 class DistanceHeaderCard extends StatelessWidget {
   const DistanceHeaderCard({super.key});
@@ -34,8 +36,11 @@ class DistanceHeaderCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Wraps to two lines at large text sizes instead of overflowing.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            runSpacing: 8,
+            spacing: 8,
             children: [
               // Mode Badge
               Container(
@@ -48,20 +53,14 @@ class DistanceHeaderCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      user.mode == RelationshipMode.longDistance
-                          ? Icons.flight_takeoff_rounded
-                          : Icons.home_rounded,
+                      user.mode == RelationshipMode.longDistance ? Icons.flight_takeoff_rounded : Icons.home_rounded,
                       color: Colors.white,
                       size: 14,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       user.mode.getTitle(appState.currentLanguage),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -81,11 +80,7 @@ class DistanceHeaderCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       '${user.daysTogether} ${l10n.text('days_together')}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -99,10 +94,12 @@ class DistanceHeaderCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // User Avatar
-              _buildAvatar(
-                name: user.name,
-                isMe: true,
-                isDark: isDark,
+              Flexible(
+                child: _buildAvatar(
+                  name: user.name,
+                  photoUrl: appState.myPhotoUrl,
+                  onTap: () => ProfilePhotoPicker.show(context),
+                ),
               ),
 
               // Connecting Heart / Line
@@ -137,11 +134,7 @@ class DistanceHeaderCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      child: const Icon(
-                        Icons.favorite_rounded,
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
+                      child: const Icon(Icons.favorite_rounded, color: AppColors.primary, size: 20),
                     ),
                   ],
                 ),
@@ -149,52 +142,47 @@ class DistanceHeaderCard extends StatelessWidget {
 
               // Partner Avatar or Add Partner Button
               if (user.isPaired)
-                _buildAvatar(
-                  name: user.partnerName ?? l10n.text('partner'),
-                  isMe: false,
-                  isDark: isDark,
+                Flexible(
+                  child: _buildAvatar(
+                    name: user.partnerName ?? l10n.text('partner_fallback'),
+                    photoUrl: appState.partnerPhotoUrl,
+                  ),
                 )
               else
-                GestureDetector(
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PairingScreen(isModal: true),
-                      ),
-                    );
-                  },
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white,
-                            width: 2,
-                            style: BorderStyle.solid,
+                Flexible(
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PairingScreen(isModal: true)));
+                    },
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.25),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2, style: BorderStyle.solid),
                           ),
+                          child: const Icon(Icons.person_add_rounded, color: Colors.white, size: 26),
                         ),
-                        child: const Icon(Icons.person_add_rounded, color: Colors.white, size: 26),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.text('pair_now_btn'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.text('pair_now_btn'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
             ],
           ),
 
-          if (!user.isPaired) ...[
+          if (!user.isPaired && appState.invitePaused) ...[
+            const SizedBox(height: 14),
+            const FreshStartCard(onLight: false),
+          ] else if (!user.isPaired) ...[
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -234,7 +222,10 @@ class DistanceHeaderCard extends StatelessWidget {
                         );
                       },
                       icon: const Icon(Icons.send_rounded, size: 14, color: AppColors.primary),
-                      label: Text(l10n.text('invite_btn'), style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold)),
+                      label: Text(
+                        l10n.text('invite_btn'),
+                        style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -250,10 +241,7 @@ class DistanceHeaderCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               l10n.text('unpaired_warning'),
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.85),
-                fontSize: 11.5,
-              ),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5),
               textAlign: TextAlign.center,
             ),
           ],
@@ -262,46 +250,16 @@ class DistanceHeaderCard extends StatelessWidget {
     );
   }
 
-  Widget _buildAvatar({
-    required String name,
-    required bool isMe,
-    required bool isDark,
-  }) {
+  Widget _buildAvatar({required String name, String? photoUrl, VoidCallback? onTap}) {
     return Column(
       children: [
-        Container(
-          width: 58,
-          height: 58,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Center(
-            child: Text(
-              name.isNotEmpty ? name[0].toUpperCase() : '?',
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
+        ProfileAvatar(name: name, photoUrl: photoUrl, onTap: onTap, showEditBadge: onTap != null && photoUrl == null),
         const SizedBox(height: 8),
         Text(
           name,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ],
     );

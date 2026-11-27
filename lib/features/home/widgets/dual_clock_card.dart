@@ -22,9 +22,14 @@ class _DualClockCardState extends State<DualClockCard> {
   void initState() {
     super.initState();
     _now = DateTime.now();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
-    });
+    // Only hours and minutes are shown: redraw once a minute, on the minute.
+    _timer = Timer(Duration(seconds: 60 - _now.second), _tick);
+  }
+
+  void _tick() {
+    if (!mounted) return;
+    setState(() => _now = DateTime.now());
+    _timer = Timer(Duration(seconds: 60 - _now.second), _tick);
   }
 
   @override
@@ -61,16 +66,18 @@ class _DualClockCardState extends State<DualClockCard> {
               height: 320,
               child: ListView(
                 children: offsets
-                    .map((o) => ListTile(
-                          title: Text(_formatOffset(o)),
-                          trailing: o == appState.partnerUtcOffsetMinutes
-                              ? const Icon(Icons.check_rounded, color: AppColors.primary)
-                              : null,
-                          onTap: () {
-                            appState.setPartnerUtcOffset(o);
-                            Navigator.pop(ctx);
-                          },
-                        ))
+                    .map(
+                      (o) => ListTile(
+                        title: Text(_formatOffset(o)),
+                        trailing: o == appState.partnerUtcOffsetMinutes
+                            ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                            : null,
+                        onTap: () {
+                          appState.setPartnerUtcOffset(o);
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    )
                     .toList(),
               ),
             ),
@@ -100,7 +107,8 @@ class _DualClockCardState extends State<DualClockCard> {
     final diffText = diffMinutes == 0
         ? l10n.text('clock_same_time')
         : l10n.textf('clock_diff', {
-            'h': '${diffMinutes > 0 ? '+' : ''}${diffHours == diffHours.roundToDouble() ? diffHours.toInt() : diffHours}',
+            'h':
+                '${diffMinutes > 0 ? '+' : ''}${diffHours == diffHours.roundToDouble() ? diffHours.toInt() : diffHours}',
           });
 
     final timeFormatter = DateFormat('HH:mm');
@@ -112,25 +120,25 @@ class _DualClockCardState extends State<DualClockCard> {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCardBg : Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkDivider : AppColors.divider,
-        ),
+        border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
       ),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Wraps to a second line at large text sizes instead of overflowing.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.schedule_rounded, color: AppColors.secondary, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     l10n.text('clock_title'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
                   ),
                 ],
               ),
@@ -178,19 +186,20 @@ class _DualClockCardState extends State<DualClockCard> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        timeFormatter.format(myTime),
-                        style: theme.textTheme.displayLarge?.copyWith(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          timeFormatter.format(myTime),
+                          style: theme.textTheme.displayLarge?.copyWith(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : AppColors.textPrimary,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        l10n.text('my_time'),
-                        style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11),
-                      ),
+                      Text(l10n.text('my_time'), style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11)),
                     ],
                   ),
                 ),
@@ -200,81 +209,85 @@ class _DualClockCardState extends State<DualClockCard> {
               // Partner Location & Time
               Expanded(
                 child: GestureDetector(
-                // Picked automatically from the partner's phone when available.
-                onTap: !isPaired
-                    ? () => InvitePartnerSheet.show(context, source: 'clock', message: l10n.text('solo_clock_sheet'))
-                    : appState.isPartnerTimeZoneAutomatic
-                        ? null
-                        : () => _pickPartnerOffset(context, appState),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : AppColors.background,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            !isPaired
-                                ? Icons.person_add_alt_1_rounded
-                                : isPartnerDaytime
-                                    ? Icons.wb_sunny_rounded
-                                    : Icons.nightlight_round,
-                            size: 14,
+                  // Picked automatically from the partner's phone when available.
+                  onTap: !isPaired
+                      ? () => InvitePartnerSheet.show(context, source: 'clock', message: l10n.text('solo_clock_sheet'))
+                      : appState.isPartnerTimeZoneAutomatic
+                      ? null
+                      : () => _pickPartnerOffset(context, appState),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.darkSurface : AppColors.background,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              !isPaired
+                                  ? Icons.person_add_alt_1_rounded
+                                  : isPartnerDaytime
+                                  ? Icons.wb_sunny_rounded
+                                  : Icons.nightlight_round,
+                              size: 14,
+                              color: !isPaired
+                                  ? AppColors.primary
+                                  : isPartnerDaytime
+                                  ? AppColors.accentGold
+                                  : AppColors.secondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                partnerLabel,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            if (isPaired && !appState.isPartnerTimeZoneAutomatic)
+                              Icon(Icons.edit_rounded, size: 12, color: AppColors.textSecondaryOf(context)),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            isPaired ? timeFormatter.format(partnerTime) : '--:--',
+                            style: theme.textTheme.displayLarge?.copyWith(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              color: !isPaired
+                                  ? AppColors.textSecondaryOf(context)
+                                  : isDark
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          !isPaired
+                              ? l10n.text('solo_clock_hint')
+                              : appState.hasPartnerTimeZone
+                              ? l10n.text(isPartnerDaytime ? 'clock_partner_day' : 'clock_partner_night')
+                              : l10n.text('clock_pick_zone'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 11,
                             color: !isPaired
                                 ? AppColors.primary
                                 : isPartnerDaytime
-                                    ? AppColors.accentGold
-                                    : AppColors.secondary,
+                                ? AppColors.accentGold
+                                : AppColors.secondary,
+                            fontWeight: FontWeight.w600,
                           ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              partnerLabel,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          if (isPaired && !appState.isPartnerTimeZoneAutomatic)
-                            Icon(Icons.edit_rounded, size: 12, color: AppColors.textSecondaryOf(context)),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        isPaired ? timeFormatter.format(partnerTime) : '--:--',
-                        style: theme.textTheme.displayLarge?.copyWith(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: !isPaired
-                              ? AppColors.textSecondaryOf(context)
-                              : isDark
-                                  ? Colors.white
-                                  : AppColors.textPrimary,
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        !isPaired
-                            ? l10n.text('solo_clock_hint')
-                            : appState.hasPartnerTimeZone
-                                ? l10n.text(isPartnerDaytime ? 'clock_partner_day' : 'clock_partner_night')
-                                : l10n.text('clock_pick_zone'),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontSize: 11,
-                          color: !isPaired
-                              ? AppColors.primary
-                              : isPartnerDaytime
-                                  ? AppColors.accentGold
-                                  : AppColors.secondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
                 ),
               ),
             ],
