@@ -89,6 +89,44 @@ void main() {
     expect(note.isLocked, isTrue, reason: 'time capsule reaches the partner still locked');
     expect(partnerDreams.isMyNote(note.id), isFalse);
     expect(myDreams.isMyNote(note.id), isTrue);
+
+    // The text stays sealed for the author only; the shared note has none.
+    expect(note.content, isEmpty);
+    expect(note.canShowContent, isFalse);
+    expect(cloud.col('cpl_1', 'notes')[note.id]!['content'], '');
+    expect(cloud.col('cpl_1', 'sealed')[note.id], {
+      'content': 'Seni seviyorum',
+      'authorId': 'a',
+      'unlockAtMs': note.unlockDate!.millisecondsSinceEpoch,
+    });
+
+    // Server opens it: the partner sees the text.
+    cloud.col('cpl_1', 'notes')[note.id]!
+      ..['content'] = 'Seni seviyorum'
+      ..['sealed'] = false
+      ..['unlockAtMs'] = DateTime.now().millisecondsSinceEpoch - 1000;
+    cloud.emit('cpl_1', 'notes');
+    await settle();
+    final opened = partnerDreams.loveNotes.single;
+    expect(opened.canShowContent, isTrue);
+    expect(opened.content, 'Seni seviyorum');
+  });
+
+  test('a capsule written before pairing is sealed when it is uploaded', () async {
+    final dreams = DreamsProvider(store: FakeCoupleDataStore(cloud, uid: 'a'));
+    await dreams.ready;
+    dreams.addLoveNote(
+      senderName: 'Ben',
+      title: 'Kapsül',
+      content: 'Gizli',
+      colorHex: 0xFFFFE5EC,
+      unlockDate: DateTime.now().add(const Duration(days: 3)),
+    );
+    dreams.bindCouple('cpl_1', 0);
+    await settle();
+    final id = dreams.loveNotes.single.id;
+    expect(cloud.col('cpl_1', 'notes')[id]!['content'], '');
+    expect(cloud.col('cpl_1', 'sealed')[id]!['content'], 'Gizli');
   });
 
   test('items created before pairing are uploaded to the couple space once', () async {

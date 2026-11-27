@@ -6,10 +6,14 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/services/couple_sync_service.dart';
 import '../../../core/services/invite_service.dart';
+import '../widgets/fresh_start_card.dart';
 
 class PairingScreen extends StatefulWidget {
   final bool isModal;
-  const PairingScreen({super.key, this.isModal = false});
+
+  /// Partner code from an invite link, filled in automatically.
+  final String? initialCode;
+  const PairingScreen({super.key, this.isModal = false, this.initialCode});
 
   @override
   State<PairingScreen> createState() => _PairingScreenState();
@@ -19,6 +23,12 @@ class _PairingScreenState extends State<PairingScreen> {
   final TextEditingController _codeController = TextEditingController();
   bool _isConnecting = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialCode != null) _codeController.text = widget.initialCode!;
+  }
 
   @override
   void dispose() {
@@ -153,7 +163,10 @@ class _PairingScreenState extends State<PairingScreen> {
             ),
             const SizedBox(height: 32),
 
-            // Card 1: My Invite Code
+            // Card 1: My Invite Code (or the fresh-start choice after a partner left)
+            if (appState.invitePaused)
+              const FreshStartCard()
+            else
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(

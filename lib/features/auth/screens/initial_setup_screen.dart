@@ -11,6 +11,7 @@ import '../../../core/services/couple_sync_service.dart';
 import '../../../core/services/invite_service.dart';
 import '../../profile/widgets/account_backup_card.dart';
 import '../../main_navigation_screen.dart';
+import '../../../core/services/deep_link_service.dart';
 
 class InitialSetupScreen extends StatefulWidget {
   const InitialSetupScreen({super.key});
@@ -35,7 +36,26 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
   AppLocalizations get _t => AppLocalizations.of(context);
 
   @override
+  void initState() {
+    super.initState();
+    DeepLinkService.instance.pendingInviteCode.addListener(_applyInviteLink);
+    _applyInviteLink();
+  }
+
+  /// Opened from a partner's invite link: their code is filled in and the
+  /// "I have a code" path is preselected for the last step.
+  void _applyInviteLink() {
+    final code = DeepLinkService.instance.takeInviteCode();
+    if (code == null || !mounted) return;
+    setState(() {
+      _partnerCodeController.text = code;
+      _pathChoice = 'have_code';
+    });
+  }
+
+  @override
   void dispose() {
+    DeepLinkService.instance.pendingInviteCode.removeListener(_applyInviteLink);
     _nameController.dispose();
     _partnerCodeController.dispose();
     super.dispose();

@@ -6,6 +6,7 @@ import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/services/invite_service.dart';
 import '../screens/pairing_screen.dart';
+import 'fresh_start_card.dart';
 
 /// Shown when an unpaired user taps a feature that needs a partner (pulse,
 /// clock, answers). Explains why and offers the invite code right there.
@@ -32,7 +33,13 @@ class InvitePartnerSheet extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final code = Provider.of<AppStateProvider>(context).currentUser.inviteCode;
+    final appState = Provider.of<AppStateProvider>(context);
+    final code = appState.currentUser.inviteCode;
+    if (appState.invitePaused) {
+      return const SafeArea(
+        child: Padding(padding: EdgeInsets.fromLTRB(24, 0, 24, 20), child: FreshStartCard()),
+      );
+    }
 
     return SafeArea(
       child: Padding(

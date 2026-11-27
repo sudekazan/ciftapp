@@ -19,6 +19,7 @@ class SyncedList<T> {
     required this.idOf,
     required this.onChanged,
     this.newestFirst = false,
+    this.toRemote,
     String? localKey,
   }) : localKey = localKey ?? collection;
 
@@ -33,10 +34,18 @@ class SyncedList<T> {
   final VoidCallback onChanged;
   final bool newestFirst;
 
+  /// Optional last step before a document is uploaded (e.g. moving a locked
+  /// time capsule's content to a place only its author can read).
+  final Map<String, dynamic> Function(CoupleDataStore store, String coupleId, Map<String, dynamic> json)?
+      toRemote;
+
   static const orderField = '_order';
   static const authorField = 'authorId';
 
   final Map<String, Map<String, dynamic>> _docs = {};
+
+  /// Recently removed documents, so an "undo" keeps their place and author.
+  final Map<String, Map<String, dynamic>> _removed = {};
   List<T> _items = const [];
 
   CoupleDataStore? _store;
@@ -85,8 +94,11 @@ class SyncedList<T> {
     if (prefs.getString(_markerKey) != coupleId) {
       for (final entry in _docs.entries) {
         if (!docs.containsKey(entry.key)) {
-          docs[entry.key] = entry.value;
-          unawaited(_store?.put(coupleId, collection, entry.key, entry.value));
+          final store = _store;
+          if (store == null) continue;
+          final json = _forRemote(store, coupleId, entry.value);
+          docs[entry.key] = json;
+          unawaited(store.put(coupleId, collection, entry.key, json));
         }
       }
       await prefs.setString(_markerKey, coupleId);
@@ -130,7 +142,7 @@ class SyncedList<T> {
   /// Adds or replaces [item] locally and in the couple space.
   void put(T item) {
     final id = idOf(item);
-    final previous = _docs[id];
+    final previous = _docs[id] ?? _removed.remove(id);
     final json = toJson(item);
     json[orderField] = previous?[orderField] ?? DateTime.now().millisecondsSinceEpoch;
     final author = previous?[authorField] ?? (previous == null ? _store?.currentUid : null);
@@ -141,16 +153,27 @@ class SyncedList<T> {
     onChanged();
     unawaited(_saveLocal());
     final coupleId = _coupleId;
-    if (coupleId != null) unawaited(_store?.put(coupleId, collection, id, json));
+    final store = _store;
+    if (coupleId != null && store != null) {
+      unawaited(store.put(coupleId, collection, id, _forRemote(store, coupleId, json)));
+    }
   }
 
-  void remove(String id) {
-    if (_docs.remove(id) == null) return;
+  Map<String, dynamic> _forRemote(CoupleDataStore store, String coupleId, Map<String, dynamic> json) =>
+      toRemote?.call(store, coupleId, json) ?? json;
+
+  /// Removes [id] and returns the removed item (for "undo"), if any.
+  T? remove(String id) {
+    final removed = byId(id);
+    final doc = _docs.remove(id);
+    if (doc == null) return null;
+    _removed[id] = doc;
     _rebuild();
     onChanged();
     unawaited(_saveLocal());
     final coupleId = _coupleId;
     if (coupleId != null) unawaited(_store?.remove(coupleId, collection, id));
+    return removed;
   }
 
   /// Forgets the local cache (account deletion or leaving a couple).

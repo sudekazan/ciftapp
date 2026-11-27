@@ -1,3 +1,4 @@
+import 'package:ciftapp/core/models/notification_prefs.dart';
 import 'package:ciftapp/core/models/relationship_mode.dart';
 import 'package:ciftapp/core/providers/app_state_provider.dart';
 import 'package:ciftapp/core/services/couple_sync_service.dart';
@@ -259,6 +260,46 @@ void main() {
       expect(couple['reunionLocation'], 'Paris');
       expect(couple['mode'], 'co_living');
       expect(couple['user2Name'], 'Sude');
+    });
+
+    test('mode change says who changed it, so the backend can tell the partner', () async {
+      final state = AppStateProvider(sync: backend);
+      await settle();
+      await state.pairWithCode('CFT-ABCDEF');
+      await settle();
+
+      await state.setRelationshipMode(RelationshipMode.coLiving);
+      await settle();
+      expect(backend.couples['cpl_p']!['modeUpdatedBy'], 'me');
+    });
+
+    test('birthdays and notification prefs are stored under the own key', () async {
+      final state = AppStateProvider(sync: backend);
+      await settle();
+      await state.pairWithCode('CFT-ABCDEF');
+      await settle();
+
+      await state.setMyBirthday(DateTime(1998, 6, 10));
+      await state.setNotificationPrefs(
+        const NotificationPrefs().toggled(NotificationCategory.pulse, false).copyWith(quietStart: 22),
+      );
+      backend.remoteUpdate('cpl_p', {
+        'birthdays': {...?backend.couples['cpl_p']!['birthdays'] as Map<String, dynamic>?, 'partner': '1997-03-02'},
+      });
+      await settle();
+
+      final couple = backend.couples['cpl_p']!;
+      expect((couple['birthdays'] as Map)['me'], '1998-06-10');
+      expect((couple['notifPrefs'] as Map)['me'], {'off': ['pulse'], 'on': <String>[], 'quiet': true, 'quietStart': 22, 'quietEnd': 8});
+      expect(state.myBirthday, DateTime(1998, 6, 10));
+      expect(state.partnerBirthday, DateTime(1997, 3, 2));
+      expect(state.notificationPrefs.isOn(NotificationCategory.pulse), isFalse);
+
+      // Restart: values come back from the local cache before the first snapshot.
+      final restarted = AppStateProvider(sync: backend);
+      await settle();
+      expect(restarted.myBirthday, DateTime(1998, 6, 10));
+      expect(restarted.notificationPrefs.quietStart, 22);
     });
   
     test('deleting the account while paired keeps shared data for the partner', () async {

@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
+import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue, Timestamp;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../localization/app_localizations.dart';
+import '../models/notification_prefs.dart';
+import '../models/pulse_kind.dart';
 import '../models/relationship_mode.dart';
 import '../premium/limits.dart';
 import '../models/user_model.dart';
@@ -17,6 +21,20 @@ import '../services/photo_storage.dart';
 import '../services/purchase_service.dart';
 import '../services/time_zone_service.dart';
 import '../services/widget_sync_service.dart';
+
+/// Outcome of [AppStateProvider.deleteAccount].
+enum DeleteAccountResult {
+  deleted,
+
+  /// The user cancelled the Apple / Google confirmation; nothing was deleted.
+  cancelled,
+
+  /// Nothing was deleted (no connection or the couple could not be read).
+  failed,
+
+  /// The data was deleted but the sign-in record could not be removed.
+  partial,
+}
 
 class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   final CoupleSyncService _sync;
@@ -37,11 +55,53 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// 'user1' or 'user2': which name field of the couple document is mine.
   String? _mySeat;
 
+  /// Set when the partner left: nobody can join this space until this user
+  /// decides whether a new partner may see the old content.
+  bool _invitePaused = false;
+  bool get invitePaused => _invitePaused && !_currentUser.isPaired;
+
+  // Profile photos (download URLs) shared through `couples/{id}.photos`.
+  String? _myPhotoUrl;
+  String? _partnerPhotoUrl;
+  String? get myPhotoUrl => _myPhotoUrl;
+  String? get partnerPhotoUrl => _currentUser.isPaired ? _partnerPhotoUrl : null;
+
+  // Notification preferences and birthdays live in `couples/{id}` under this
+  // user's own key (`notifPrefs.{uid}`, `birthdays.{uid}`); the backend reads them.
+  NotificationPrefs _notifPrefs = const NotificationPrefs();
+  NotificationPrefs get notificationPrefs => _notifPrefs;
+  DateTime? _myBirthday;
+  DateTime? _partnerBirthday;
+  DateTime? get myBirthday => _myBirthday;
+  DateTime? get partnerBirthday => _currentUser.isPaired ? _partnerBirthday : null;
+
   UserModel get currentUser => _currentUser;
   String get currentLanguage => _currentLanguage;
   ThemeMode get themeMode => _themeMode;
   bool get isLoading => _isLoading;
-  bool get isDarkMode => _themeMode == ThemeMode.dark;
+  bool get isDarkMode => switch (_themeMode) {
+        ThemeMode.dark => true,
+        ThemeMode.light => false,
+        ThemeMode.system => _platformIsDark,
+      };
+
+  static bool get _platformIsDark {
+    try {
+      return WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// First launch: the device language when it is English, otherwise Turkish.
+  static String get _deviceLanguage {
+    try {
+      final code = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+      return code == 'en' ? 'en' : 'tr';
+    } catch (_) {
+      return 'tr';
+    }
+  }
   bool get hasCompletedSetup => _hasCompletedSetup;
   String? get coupleId => _coupleId;
 
@@ -221,8 +281,9 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _loadFromPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final lang = prefs.getString('ciftapp_language') ?? 'tr';
-      final isDark = prefs.getBool('ciftapp_dark_mode') ?? false;
+      final lang = prefs.getString('ciftapp_language') ?? _deviceLanguage;
+      // No stored choice: follow the system appearance.
+      final isDark = prefs.getBool('ciftapp_dark_mode');
       final modeId = prefs.getString('ciftapp_mode') ?? 'long_distance';
       final isPaired = prefs.getBool('ciftapp_is_paired') ?? false;
       final partnerName = prefs.getString('ciftapp_partner_name');
@@ -257,7 +318,16 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
 
       _currentLanguage = lang;
-      _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+      _themeMode = isDark == null ? ThemeMode.system : (isDark ? ThemeMode.dark : ThemeMode.light);
+      _myPhotoUrl = prefs.getString('ciftapp_my_photo');
+      _partnerPhotoUrl = prefs.getString('ciftapp_partner_photo');
+      _myBirthday = Birthday.parse(prefs.getString('ciftapp_my_birthday'));
+      _partnerBirthday = Birthday.parse(prefs.getString('ciftapp_partner_birthday'));
+      if (prefs.getString('ciftapp_notif_prefs') case final raw?) {
+        try {
+          _notifPrefs = NotificationPrefs.fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+        } catch (_) {}
+      }
 
       _currentUser = _currentUser.copyWith(
         name: userName ?? _currentUser.name,
@@ -379,10 +449,21 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     await _applySharedSettings(data, partnerId);
     await _applyCouplePremium(data);
+    await _applyPhotos(data, myUid, partnerId);
+    await _applyPersonalFields(data, myUid, partnerId);
+    _applyPulseCount(data, myUid, partnerId);
+    _applyNudge(data, myUid);
+
+    final paused = data['invitePaused'] == true;
+    if (paused != _invitePaused) {
+      _invitePaused = paused;
+      notifyListeners();
+    }
 
     // Alone in this space (new user or partner left): keep the invite code
-    // pointing here so a partner can join.
-    if (!paired && !_inviteEnsured) {
+    // pointing here so a partner can join, unless the old content must be
+    // dealt with first.
+    if (!paired && !_inviteEnsured && !_invitePaused) {
       _inviteEnsured = true;
       unawaited(_sync.ensureInvite(
         inviteCode: _currentUser.inviteCode,
@@ -395,11 +476,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     final pulse = data['lastThinkingOfYou'];
     if (pulse is Map) await _handlePulse(Map<String, dynamic>.from(pulse), myUid);
 
-    unawaited(WidgetSyncService.sync(
-      startDate: _currentUser.relationshipStartDate,
-      partnerName: _currentUser.partnerName,
-      isPaired: _currentUser.isPaired,
-    ));
+    _syncWidget();
   }
 
   /// Applies settings the partner may have changed: dates, mode, time zone.
@@ -420,6 +497,11 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       user = user.copyWith(nextReunionDate: reunionDate, reunionLocation: reunionLocation);
       await prefs.setString('ciftapp_reunion_date', reunionDate.toIso8601String());
       await prefs.setString('ciftapp_reunion_loc', reunionLocation ?? '');
+    } else if (data.containsKey('reunionDate') && data['reunionDate'] == null && user.nextReunionDate != null) {
+      // The partner removed the reunion.
+      user = user.copyWith(clearReunion: true);
+      await prefs.remove('ciftapp_reunion_date');
+      await prefs.remove('ciftapp_reunion_loc');
     }
 
     final modeId = data['mode'] as String?;
@@ -452,6 +534,150 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _applyPhotos(Map<String, dynamic> data, String myUid, String? partnerId) async {
+    final photos = data['photos'] is Map ? Map<String, dynamic>.from(data['photos'] as Map) : const {};
+    final mine = photos[myUid] as String?;
+    final partner = partnerId == null ? null : photos[partnerId] as String?;
+    if (mine == _myPhotoUrl && partner == _partnerPhotoUrl) return;
+    _myPhotoUrl = mine;
+    _partnerPhotoUrl = partner;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    mine == null ? await prefs.remove('ciftapp_my_photo') : await prefs.setString('ciftapp_my_photo', mine);
+    partner == null
+        ? await prefs.remove('ciftapp_partner_photo')
+        : await prefs.setString('ciftapp_partner_photo', partner);
+  }
+
+  /// Sets ([url]) or removes (`null`) this user's profile photo for both partners.
+  Future<void> setMyPhoto(String? url) async {
+    final uid = _sync.currentUid;
+    _myPhotoUrl = url;
+    notifyListeners();
+    if (uid != null) {
+      _pushCoupleFields({'photos.$uid': url ?? FieldValue.delete()});
+    }
+    final prefs = await SharedPreferences.getInstance();
+    url == null ? await prefs.remove('ciftapp_my_photo') : await prefs.setString('ciftapp_my_photo', url);
+  }
+
+  /// Birthdays and notification preferences from the couple document. Values
+  /// saved before pairing (in the old solo space) are carried over to the new one.
+  Future<void> _applyPersonalFields(Map<String, dynamic> data, String myUid, String? partnerId) async {
+    final prefs = await SharedPreferences.getInstance();
+    var changed = false;
+
+    final birthdays = data['birthdays'] is Map ? Map<String, dynamic>.from(data['birthdays'] as Map) : const {};
+    final mine = Birthday.parse(birthdays[myUid]);
+    if (mine == null && _myBirthday != null) {
+      _pushCoupleFields({'birthdays.$myUid': Birthday.toKey(_myBirthday!)});
+    } else if (mine != _myBirthday) {
+      _myBirthday = mine;
+      changed = true;
+      await prefs.setString('ciftapp_my_birthday', Birthday.toKey(mine!));
+    }
+    final partner = partnerId == null ? null : Birthday.parse(birthdays[partnerId]);
+    if (partner != _partnerBirthday) {
+      _partnerBirthday = partner;
+      changed = true;
+      partner == null
+          ? await prefs.remove('ciftapp_partner_birthday')
+          : await prefs.setString('ciftapp_partner_birthday', Birthday.toKey(partner));
+    }
+
+    final allPrefs = data['notifPrefs'];
+    final rawPrefs = allPrefs is Map ? allPrefs[myUid] : null;
+    if (rawPrefs is Map) {
+      final parsed = NotificationPrefs.fromJson(Map<String, dynamic>.from(rawPrefs));
+      if (parsed != _notifPrefs) {
+        _notifPrefs = parsed;
+        changed = true;
+        await prefs.setString('ciftapp_notif_prefs', jsonEncode(parsed.toJson()));
+      }
+    } else if (!_notifPrefs.isDefault) {
+      _pushCoupleFields({'notifPrefs.$myUid': _notifPrefs.toJson()});
+    }
+
+    if (changed) notifyListeners();
+  }
+
+  /// Sets ([date]) or removes (`null`) this user's birthday; the partner sees
+  /// it and gets reminded by the backend.
+  Future<void> setMyBirthday(DateTime? date) async {
+    _myBirthday = date;
+    notifyListeners();
+    final uid = _sync.currentUid;
+    if (uid != null) {
+      _pushCoupleFields({'birthdays.$uid': date == null ? FieldValue.delete() : Birthday.toKey(date)});
+    }
+    final prefs = await SharedPreferences.getInstance();
+    date == null
+        ? await prefs.remove('ciftapp_my_birthday')
+        : await prefs.setString('ciftapp_my_birthday', Birthday.toKey(date));
+  }
+
+  Future<void> setNotificationPrefs(NotificationPrefs value) async {
+    if (value == _notifPrefs) return;
+    _notifPrefs = value;
+    notifyListeners();
+    final uid = _sync.currentUid;
+    if (uid != null) _pushCoupleFields({'notifPrefs.$uid': value.toJson()});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('ciftapp_notif_prefs', jsonEncode(value.toJson()));
+  }
+
+  /// The pulse counter is mirrored in the couple document so reinstalling the
+  /// app does not reset the free daily limit.
+  void _applyPulseCount(Map<String, dynamic> data, String myUid, String? partnerId) {
+    final counts = data['pulseCount'];
+    // How often the partner thought of this user today (their own local day).
+    final theirs = counts is Map && partnerId != null ? counts[partnerId] : null;
+    final partnerCount = theirs is Map && theirs['day'] == _todayKey() ? (theirs['n'] as num?)?.toInt() ?? 0 : 0;
+    if (partnerCount != _partnerPulsesToday) {
+      _partnerPulsesToday = partnerCount;
+      notifyListeners();
+    }
+    final mine = counts is Map ? counts[myUid] : null;
+    if (mine is! Map) return;
+    final day = mine['day'] as String?;
+    final n = (mine['n'] as num?)?.toInt() ?? 0;
+    if (day == _todayKey() && n > pulsesSentToday) {
+      _pulseDay = day;
+      _pulsesToday = n;
+      notifyListeners();
+    }
+  }
+
+  /// After the partner left: lets new partners join again. With
+  /// [keepContent] `false` the old shared content and photos are deleted first.
+  Future<void> resumeInvites({required bool keepContent}) async {
+    final coupleId = _coupleId;
+    if (coupleId == null) return;
+    if (!keepContent) {
+      await _data.deleteAll(coupleId);
+      await PhotoStorage.deleteCoupleFolder(coupleId);
+      await _sync.updateCouple(coupleId, {
+        'reunionDate': null,
+        'reunionLocation': null,
+        'reunionUpdatedBy': FieldValue.delete(),
+        'lastThinkingOfYou': FieldValue.delete(),
+      });
+      _currentUser = _currentUser.copyWith(clearReunion: true);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('ciftapp_reunion_date');
+      await prefs.remove('ciftapp_reunion_loc');
+    }
+    await _sync.updateCouple(coupleId, {'invitePaused': false});
+    _invitePaused = false;
+    _inviteEnsured = true;
+    notifyListeners();
+    await _sync.ensureInvite(
+      inviteCode: _currentUser.inviteCode,
+      coupleId: coupleId,
+      ownerName: _currentUser.name,
+    );
+  }
+
   static const _lastPulseSeenKey = 'ciftapp_last_pulse_seen';
 
   /// Shows a partner pulse once. The last seen pulse time is persisted so the
@@ -460,6 +686,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     final senderId = pulse['senderId'] as String?;
     final pulseTime = DateTime.tryParse(pulse['iso'] as String? ?? '');
     if (senderId == null || senderId == myUid || pulseTime == null) return;
+    final kind = PulseKind.fromId(pulse['kind']);
 
     final prefs = await SharedPreferences.getInstance();
     final lastSeen = DateTime.tryParse(prefs.getString(_lastPulseSeenKey) ?? '');
@@ -470,7 +697,42 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (lastSeen == null && DateTime.now().difference(pulseTime) > const Duration(minutes: 5)) {
       return;
     }
-    receivePartnerThinkingOfYou(at: pulseTime.toLocal());
+    receivePartnerThinkingOfYou(at: pulseTime.toLocal(), kind: kind);
+  }
+
+  // --- "Remind" nudge: once a UTC day, the partner gets a gentle push ---
+
+  String? _myNudgeDay;
+
+  static String _utcDayKey() => DateTime.now().toUtc().toIso8601String().substring(0, 10);
+
+  void _applyNudge(Map<String, dynamic> data, String myUid) {
+    final nudges = data['nudges'];
+    final mine = nudges is Map ? nudges[myUid] : null;
+    final day = mine is Map ? mine['day'] as String? : null;
+    // Only a newer day counts (a stale snapshot must not re-enable today).
+    if (day != null && day.compareTo(_myNudgeDay ?? '') > 0) {
+      _myNudgeDay = day;
+      notifyListeners();
+    }
+  }
+
+  /// Whether this user can still send today's "remind" push.
+  bool get canNudgeToday => _currentUser.isPaired && _myNudgeDay != _utcDayKey();
+
+  /// Sends the partner a gentle reminder about today's [kind] question
+  /// (`daily`, `quiz` or `whoMore`). Returns `false` when already used today.
+  bool sendNudge(String kind) {
+    if (!canNudgeToday) return false;
+    final uid = _sync.currentUid;
+    if (uid == null || _coupleId == null) return false;
+    _myNudgeDay = _utcDayKey();
+    notifyListeners();
+    _pushCoupleFields({
+      'nudges.$uid': {'day': _myNudgeDay, 'kind': kind, 'iso': DateTime.now().toUtc().toIso8601String()},
+    });
+    unawaited(AnalyticsService.log('nudge_sent', {'kind': kind}));
+    return true;
   }
 
   /// Finishes onboarding. When [partnerCode] is given the pairing must succeed:
@@ -513,11 +775,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _hasCompletedSetup = true;
     notifyListeners();
     unawaited(AnalyticsService.log('setup_completed', {'mode': mode.id, 'with_code': isPairingWithCode ? 1 : 0}));
-    unawaited(WidgetSyncService.sync(
-      startDate: _currentUser.relationshipStartDate,
-      partnerName: _currentUser.partnerName,
-      isPaired: _currentUser.isPaired,
-    ));
+    _syncWidget();
 
     await prefs.setBool('ciftapp_setup_completed', true);
     await prefs.setString('ciftapp_user_name', name);
@@ -568,12 +826,14 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
+  String get _defaultName => AppLocalizations(Locale(_currentLanguage)).text('default_my_name');
+
   /// Pairs via the backend; any failure surfaces as a [PairingException].
   Future<PairingResult> _pairOrThrow(String code, String myName) async {
     try {
       return await _sync.pairWithInviteCode(
         inviteCode: code,
-        myName: myName.isEmpty ? 'Ben' : myName,
+        myName: myName.isEmpty ? _defaultName : myName,
         fcmToken: NotificationService.instance.fcmToken,
       );
     } on PairingException {
@@ -600,12 +860,41 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     await prefs.setString('ciftapp_user_name', name);
   }
 
+  /// Home screen widget: days together and the reunion countdown.
+  void _syncWidget() {
+    unawaited(WidgetSyncService.sync(
+      startDate: _currentUser.relationshipStartDate,
+      partnerName: _currentUser.partnerName,
+      isPaired: _currentUser.isPaired,
+      reunionDate: _currentUser.nextReunionDate,
+      reunionLocation: _currentUser.reunionLocation,
+      language: _currentLanguage,
+    ));
+  }
+
+  /// Removes the reunion for both partners.
+  Future<void> clearReunion() async {
+    _currentUser = _currentUser.copyWith(clearReunion: true);
+    notifyListeners();
+    _syncWidget();
+    final uid = _sync.currentUid;
+    _pushCoupleFields({
+      'reunionDate': null,
+      'reunionLocation': null,
+      if (uid != null) 'reunionUpdatedBy': uid,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('ciftapp_reunion_date');
+    await prefs.remove('ciftapp_reunion_loc');
+  }
+
   Future<void> updateReunion({required DateTime date, required String location}) async {
     _currentUser = _currentUser.copyWith(
       nextReunionDate: date,
       reunionLocation: location,
     );
     notifyListeners();
+    _syncWidget();
     final uid = _sync.currentUid;
     _pushCoupleFields({
       'reunionDate': date.toIso8601String(),
@@ -621,13 +910,14 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setLanguage(String langCode) async {
     _currentLanguage = langCode;
     notifyListeners();
+    _syncWidget();
     _publishPushTarget();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ciftapp_language', langCode);
   }
 
   Future<void> toggleTheme() async {
-    _themeMode = _themeMode == ThemeMode.light ? ThemeMode.dark : ThemeMode.light;
+    _themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('ciftapp_dark_mode', _themeMode == ThemeMode.dark);
@@ -636,7 +926,9 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setRelationshipMode(RelationshipMode mode) async {
     _currentUser = _currentUser.copyWith(mode: mode);
     notifyListeners();
-    _pushCoupleFields({'mode': mode.id});
+    final uid = _sync.currentUid;
+    // The backend tells the partner who changed it.
+    _pushCoupleFields({'mode': mode.id, if (uid != null) 'modeUpdatedBy': uid});
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ciftapp_mode', mode.id);
   }
@@ -653,12 +945,22 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   int get pulsesSentToday => _pulseDay == _todayKey() ? _pulsesToday : 0;
 
+  int _partnerPulsesToday = 0;
+
+  /// How many signals the partner sent today ("thought of you N times").
+  int get partnerPulsesToday => _partnerPulsesToday;
+
+  PulseKind _lastPulseKind = PulseKind.heart;
+
+  /// Kind of the latest signal (heart or a ready-made one).
+  PulseKind get lastPulseKind => _lastPulseKind;
+
   bool get canSendPulse =>
       Limits.canSendPulse(sentToday: pulsesSentToday, premium: _currentUser.isPremium);
 
   /// Sends a pulse to the partner. Returns `false` when the free daily limit
   /// is reached (the UI then offers premium).
-  Future<bool> triggerThinkingOfYou() async {
+  Future<bool> triggerThinkingOfYou({PulseKind kind = PulseKind.heart}) async {
     if (!canSendPulse) return false;
     HapticFeedback.heavyImpact();
     final today = _todayKey();
@@ -667,8 +969,13 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ciftapp_pulse_day', today);
     await prefs.setInt('ciftapp_pulse_count', _pulsesToday);
+    final uid = _sync.currentUid;
+    if (uid != null) {
+      _pushCoupleFields({'pulseCount.$uid': {'day': today, 'n': _pulsesToday}});
+    }
 
     _lastPulseFromPartner = false;
+    _lastPulseKind = kind;
     _currentUser = _currentUser.copyWith(
       lastThinkingOfYou: DateTime.now(),
       lastThinkingSender: _currentUser.name,
@@ -678,18 +985,20 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (_coupleId != null) {
       _sync.sendThinkingOfYouPulse(
         _coupleId!,
-        _currentUser.name.isEmpty ? 'Ben' : _currentUser.name,
+        _currentUser.name.isEmpty ? _defaultName : _currentUser.name,
+        kind: kind.id,
       );
     }
     return true;
   }
 
-  void receivePartnerThinkingOfYou({DateTime? at}) {
+  void receivePartnerThinkingOfYou({DateTime? at, PulseKind kind = PulseKind.heart}) {
     HapticFeedback.mediumImpact();
     _lastPulseFromPartner = true;
+    _lastPulseKind = kind;
     _currentUser = _currentUser.copyWith(
       lastThinkingOfYou: at ?? DateTime.now(),
-      lastThinkingSender: _currentUser.partnerName ?? 'Partner',
+      lastThinkingSender: _currentUser.partnerName,
     );
     notifyListeners();
   }
@@ -697,12 +1006,20 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Pairs with a partner's invite code. Throws [PairingException] on failure
   /// and leaves the current (unpaired) state untouched.
   Future<void> pairWithCode(String code) async {
+    final ownSpace = _coupleId;
+    // Someone may have just joined this user's own space (both partners
+    // typing each other's code at once): stay there instead of splitting.
+    if (ownSpace != null && (await _sync.memberCount(ownSpace) ?? 0) > 1) {
+      throw const PairingException(PairingError.alreadyPaired);
+    }
     final result = await _pairOrThrow(code, _currentUser.name);
     _coupleSubscription?.cancel();
-    if (_coupleId != null && _coupleId != result.coupleId) {
-      // Content moves to the partner's space; the old solo space is purged
-      // with the account later (its photo URLs are still referenced).
-      await _rememberPreviousCouple(_coupleId!);
+    if (ownSpace != null && ownSpace != result.coupleId) {
+      // Content moves to the partner's space (memory photos are copied there
+      // by MemoriesProvider); the old solo space is purged with the account.
+      await _rememberPreviousCouple(ownSpace);
+      // The own invite code points to the old space: nobody may join it now.
+      await _sync.deleteInvite(_currentUser.inviteCode);
     }
     _coupleId = result.coupleId;
     final resolvedPartner = result.partnerName;
@@ -728,12 +1045,18 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Leaves the current couple. The partner keeps the shared space; this user
   /// starts over in a fresh, empty space with their own invite code.
+  /// Throws when leaving fails; the state is then left untouched.
   Future<void> unpairCouple() async {
-    _coupleSubscription?.cancel();
     final oldCoupleId = _coupleId;
     if (oldCoupleId != null) {
+      // A future partner of the one who stays must not see these answers.
+      await _deleteMyAnswers(oldCoupleId);
       await _sync.leaveCouple(oldCoupleId);
     }
+    _coupleSubscription?.cancel();
+    _myPhotoUrl = null;
+    _partnerPhotoUrl = null;
+    _invitePaused = false;
     _coupleId = null;
     _inviteEnsured = false;
     _dataGeneration++;
@@ -753,8 +1076,26 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     await prefs.remove('ciftapp_couple_id');
     await prefs.remove('ciftapp_partner_tz_name');
     await prefs.remove('ciftapp_couple_premium_until');
+    await prefs.remove('ciftapp_my_photo');
+    await prefs.remove('ciftapp_partner_photo');
+    await prefs.remove('ciftapp_partner_birthday');
+    _partnerBirthday = null;
 
     await _createOwnSpace();
+  }
+
+  Future<void> _deleteMyAnswers(String coupleId) async {
+    final myUid = _sync.currentUid;
+    if (myUid == null) return;
+    for (final collection in const ['answers', 'quiz', 'whoMore', 'reactions']) {
+      try {
+        await _data.deleteFieldEverywhere(coupleId, collection, myUid);
+        await _data.deleteFieldEverywhere(coupleId, collection, 'day_$myUid');
+        if (collection == 'reactions') await _data.deleteFieldEverywhere(coupleId, collection, 'seen_$myUid');
+      } catch (e) {
+        debugPrint('Delete answers error: $e');
+      }
+    }
   }
 
   static const _previousCouplesKey = 'ciftapp_previous_couples';
@@ -826,28 +1167,32 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   ///   removed; the partner keeps the shared memories.
   /// - Alone: the whole couple space (content, photos, document) is deleted.
   /// Finally the invite code, the Firebase Auth user and local data go.
-  Future<void> deleteAccount() async {
-    _coupleSubscription?.cancel();
+  ///
+  /// [reauthenticate] confirms the Apple / Google account first (and revokes
+  /// the Apple token), so the sign-in record can really be deleted; nothing is
+  /// deleted when it returns `false`.
+  Future<DeleteAccountResult> deleteAccount({Future<bool> Function()? reauthenticate}) async {
+    if (reauthenticate != null && !await reauthenticate()) return DeleteAccountResult.cancelled;
+
     final prefs = await SharedPreferences.getInstance();
-    final myUid = _sync.currentUid;
     final coupleId = _coupleId;
 
     if (coupleId != null) {
-      if (await _sync.memberCount(coupleId) > 1) {
-        if (myUid != null) {
-          for (final collection in const ['answers', 'quiz', 'whoMore']) {
-            try {
-              await _data.deleteFieldEverywhere(coupleId, collection, myUid);
-            } catch (e) {
-              debugPrint('Delete answers error: $e');
-            }
-          }
+      final members = await _sync.memberCount(coupleId);
+      // Unknown: never risk wiping the partner's shared content.
+      if (members == null) return DeleteAccountResult.failed;
+      if (members > 1) {
+        await _deleteMyAnswers(coupleId);
+        try {
+          await _sync.leaveCouple(coupleId);
+        } catch (_) {
+          return DeleteAccountResult.failed;
         }
-        await _sync.leaveCouple(coupleId);
       } else {
         await _purgeCoupleSpace(coupleId);
       }
     }
+    _coupleSubscription?.cancel();
     for (final previous in prefs.getStringList(_previousCouplesKey) ?? const <String>[]) {
       if (previous != coupleId) await _purgeCoupleSpace(previous);
     }
@@ -858,7 +1203,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _ownPremium = false;
     _couplePremiumUntil = null;
     _couplePremiumOwner = null;
-    await _sync.deleteCurrentUser();
+    final userDeleted = await _sync.deleteCurrentUser();
 
     _coupleId = null;
     await LocalStore.clearAll();
@@ -870,8 +1215,12 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _partnerTimeZoneName = null;
     _partnerPublishedOffset = null;
     _mySeat = null;
+    _invitePaused = false;
+    _myPhotoUrl = null;
+    _partnerPhotoUrl = null;
     _initDefaultUser();
     notifyListeners();
+    return userDeleted ? DeleteAccountResult.deleted : DeleteAccountResult.partial;
   }
 
   @override

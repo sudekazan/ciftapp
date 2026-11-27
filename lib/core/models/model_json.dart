@@ -89,6 +89,7 @@ extension LoveNoteItemJson on LoveNoteItem {
         // Absolute unlock time for the server-side "capsule opened" push.
         'unlockAtMs': unlockDate?.millisecondsSinceEpoch,
         'isOpened': isOpened,
+        if (isSealed) 'sealed': true,
       };
 
   static LoveNoteItem fromJson(Map<String, dynamic> j) => LoveNoteItem(
@@ -98,8 +99,13 @@ extension LoveNoteItemJson on LoveNoteItem {
         content: j['content'] as String,
         colorHex: j['colorHex'] as int,
         createdAt: DateTime.parse(j['createdAt'] as String),
-        unlockDate: _dt(j['unlockDate']),
+        // The absolute time keeps both partners (in any time zone) and the
+        // server push in sync; older notes only have the local date.
+        unlockDate: j['unlockAtMs'] is int
+            ? DateTime.fromMillisecondsSinceEpoch(j['unlockAtMs'] as int)
+            : _dt(j['unlockDate']),
         isOpened: (j['isOpened'] as bool?) ?? false,
+        isSealed: (j['sealed'] as bool?) ?? false,
       );
 }
 
@@ -130,6 +136,7 @@ extension TaskItemJson on TaskItem {
         'isCompleted': isCompleted,
         'assignedTo': assignedTo,
         'dueDate': dueDate?.toIso8601String(),
+        if (completedBy != null) 'completedBy': completedBy,
       };
 
   static TaskItem fromJson(Map<String, dynamic> j) => TaskItem(
@@ -138,6 +145,7 @@ extension TaskItemJson on TaskItem {
         isCompleted: (j['isCompleted'] as bool?) ?? false,
         assignedTo: (j['assignedTo'] as String?) ?? 'both',
         dueDate: _dt(j['dueDate']),
+        completedBy: j['completedBy'] as String?,
       );
 }
 
@@ -148,6 +156,8 @@ extension ShoppingItemJson on ShoppingItem {
         'isBought': isBought,
         'category': category,
         'addedBy': addedBy,
+        'quantity': quantity,
+        if (completedBy != null) 'completedBy': completedBy,
       };
 
   static ShoppingItem fromJson(Map<String, dynamic> j) => ShoppingItem(
@@ -156,6 +166,8 @@ extension ShoppingItemJson on ShoppingItem {
         isBought: (j['isBought'] as bool?) ?? false,
         category: (j['category'] as String?) ?? 'market',
         addedBy: (j['addedBy'] as String?) ?? '',
+        quantity: ((j['quantity'] as num?)?.toInt() ?? 1).clamp(1, 99),
+        completedBy: j['completedBy'] as String?,
       );
 }
 
@@ -167,6 +179,8 @@ extension WatchlistItemJson on WatchlistItem {
         'platform': platform,
         'isWatched': isWatched,
         'rating': rating,
+        'ratings': ratings,
+        if (note != null) 'note': note,
         'addedBy': addedBy,
       };
 
@@ -177,6 +191,13 @@ extension WatchlistItemJson on WatchlistItem {
         platform: (j['platform'] as String?) ?? 'Netflix',
         isWatched: (j['isWatched'] as bool?) ?? false,
         rating: (j['rating'] as num?)?.toDouble() ?? 0.0,
+        ratings: {
+          if (j['ratings'] is Map)
+            for (final e in (j['ratings'] as Map).entries)
+              if (e.key is String && e.value is num && (e.value as num) >= 1 && (e.value as num) <= 5)
+                e.key as String: (e.value as num).toInt(),
+        },
+        note: j['note'] as String?,
         addedBy: (j['addedBy'] as String?) ?? '',
       );
 }

@@ -103,6 +103,35 @@ class AccountService {
     }
   }
 
+  /// Before deleting the account: confirms the linked Apple / Google account
+  /// again (Firebase refuses to delete an account signed in long ago) and
+  /// revokes the Sign in with Apple token, as Apple requires. Anonymous
+  /// accounts need nothing. Returns `false` when cancelled or failed; nothing
+  /// may be deleted then.
+  Future<bool> prepareForDeletion() async {
+    if (Firebase.apps.isEmpty) return true;
+    final user = FirebaseAuth.instance.currentUser;
+    final linked = linkedProviders;
+    if (user == null || linked.isEmpty) return true;
+    try {
+      if (linked.contains(AccountProvider.apple)) {
+        final result = await user.reauthenticateWithProvider(AppleAuthProvider());
+        final code = result.additionalUserInfo?.authorizationCode;
+        if (code != null) {
+          await FirebaseAuth.instance.revokeTokenWithAuthorizationCode(code);
+        }
+      } else {
+        final credential = await _googleCredential();
+        if (credential == null) return false;
+        await user.reauthenticateWithCredential(credential);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('AccountService: re-authentication before deletion failed: $e');
+      return false;
+    }
+  }
+
   /// Signs in to an existing account on this device. Returns the uid, or
   /// `null` when cancelled or failed.
   Future<String?> signIn(AccountProvider provider) async {

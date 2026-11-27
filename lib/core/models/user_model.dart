@@ -56,6 +56,7 @@ class UserModel {
     DateTime? lastThinkingOfYou,
     String? lastThinkingSender,
     bool clearPartner = false,
+    bool clearReunion = false,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -69,8 +70,8 @@ class UserModel {
       isPremium: isPremium ?? this.isPremium,
       myTimeZone: myTimeZone ?? this.myTimeZone,
       partnerTimeZone: partnerTimeZone ?? this.partnerTimeZone,
-      nextReunionDate: nextReunionDate ?? this.nextReunionDate,
-      reunionLocation: reunionLocation ?? this.reunionLocation,
+      nextReunionDate: clearReunion ? null : (nextReunionDate ?? this.nextReunionDate),
+      reunionLocation: clearReunion ? null : (reunionLocation ?? this.reunionLocation),
       lastThinkingOfYou: lastThinkingOfYou ?? this.lastThinkingOfYou,
       lastThinkingSender: lastThinkingSender ?? this.lastThinkingSender,
     );

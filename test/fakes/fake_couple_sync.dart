@@ -71,7 +71,9 @@ class FakeCoupleSyncService implements CoupleSyncService {
     if (invite['ownerId'] == uid) throw const PairingException(PairingError.ownCode);
     final coupleId = invite['coupleId'] as String;
     final couple = couples[coupleId]!;
-    if (couple['user2Id'] != null) throw const PairingException(PairingError.alreadyUsed);
+    if (couple['user2Id'] != null || couple['invitePaused'] == true) {
+      throw const PairingException(PairingError.alreadyUsed);
+    }
     couple
       ..['user2Id'] = uid
       ..['user2Name'] = myName
@@ -112,9 +114,12 @@ class FakeCoupleSyncService implements CoupleSyncService {
 
   final List<String> pulses = [];
 
+  final List<String> pulseKinds = [];
+
   @override
-  Future<void> sendThinkingOfYouPulse(String coupleId, String senderName) async {
+  Future<void> sendThinkingOfYouPulse(String coupleId, String senderName, {String kind = 'heart'}) async {
     pulses.add(coupleId);
+    pulseKinds.add(kind);
   }
 
   @override
@@ -130,13 +135,17 @@ class FakeCoupleSyncService implements CoupleSyncService {
       ..['user1Id'] = partner
       ..['user1Name'] = partnerName
       ..['user2Id'] = null
-      ..['user2Name'] = null;
+      ..['user2Name'] = null
+      ..['invitePaused'] = true;
     _emit(coupleId);
   }
 
+  /// When `true`, [memberCount] behaves like an unreadable couple document.
+  bool failMemberCount = false;
+
   @override
-  Future<int> memberCount(String coupleId) async =>
-      (couples[coupleId]?['memberIds'] as List?)?.length ?? 0;
+  Future<int?> memberCount(String coupleId) async =>
+      failMemberCount ? null : (couples[coupleId]?['memberIds'] as List?)?.length ?? 0;
 
   @override
   Future<void> deleteCouple(String coupleId) async {
@@ -151,8 +160,9 @@ class FakeCoupleSyncService implements CoupleSyncService {
   final List<String> deletedUsers = [];
 
   @override
-  Future<void> deleteCurrentUser() async {
+  Future<bool> deleteCurrentUser() async {
     deletedUsers.add(uid);
+    return true;
   }
 
   @override

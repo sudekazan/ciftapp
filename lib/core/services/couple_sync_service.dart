@@ -6,7 +6,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 
 /// Why pairing with an invite code failed. The UI maps these to localized text.
-enum PairingError { notFound, ownCode, alreadyUsed, unavailable }
+enum PairingError {
+  notFound,
+  ownCode,
+  alreadyUsed,
+  unavailable,
+
+  /// A partner joined this user's own space meanwhile.
+  alreadyPaired,
+}
 
 class PairingException implements Exception {
   final PairingError error;
@@ -69,21 +77,25 @@ abstract class CoupleSyncService {
   /// Merges shared couple settings (names, dates, mode, tokens...).
   Future<void> updateCouple(String coupleId, Map<String, dynamic> fields);
 
-  Future<void> sendThinkingOfYouPulse(String coupleId, String senderName);
+  Future<void> sendThinkingOfYouPulse(String coupleId, String senderName, {String kind = 'heart'});
 
   /// Removes the current user from the couple; the partner keeps the space.
+  /// New partners cannot join it until the remaining member decides what to
+  /// do with the old content (`invitePaused`). Throws when it fails.
   Future<void> leaveCouple(String coupleId);
 
-  /// Number of members of [coupleId] (0 if it does not exist or is unreadable).
-  Future<int> memberCount(String coupleId);
+  /// Number of members of [coupleId], or `null` when it could not be read
+  /// (callers must not assume the user is alone then).
+  Future<int?> memberCount(String coupleId);
 
   /// Deletes the couple document (allowed only for its last member).
   Future<void> deleteCouple(String coupleId);
 
   Future<void> deleteInvite(String inviteCode);
 
-  /// Deletes the Firebase Auth user (account deletion).
-  Future<void> deleteCurrentUser();
+  /// Deletes the Firebase Auth user (account deletion). Returns whether it
+  /// was really deleted.
+  Future<bool> deleteCurrentUser();
 
   /// After signing in on a new device: the couple space this user belongs to
   /// (a paired one first) with its data, or `null`.
@@ -91,6 +103,43 @@ abstract class CoupleSyncService {
 
   /// The invite code this user owns, if any.
   Future<String?> findMyInviteCode();
+}
+
+/// Re-subscribes to [create] after an error (Firestore ends a listener on
+/// errors such as a transient permission or App Check failure), waiting a
+/// little longer each time.
+Stream<T> resilientStream<T>(Stream<T> Function() create, {required String label}) {
+  late StreamController<T> controller;
+  StreamSubscription<T>? inner;
+  Timer? retry;
+  var attempt = 0;
+
+  void subscribe() {
+    inner = create().listen(
+      (value) {
+        attempt = 0;
+        controller.add(value);
+      },
+      onError: (Object e) {
+        debugPrint('Snapshot error on $label: $e');
+        inner?.cancel();
+        attempt++;
+        final seconds = attempt >= 5 ? 60 : 2 << attempt; // 4, 8, 16, 32, 60
+        retry = Timer(Duration(seconds: seconds), () {
+          if (!controller.isClosed) subscribe();
+        });
+      },
+    );
+  }
+
+  controller = StreamController<T>(
+    onListen: subscribe,
+    onCancel: () async {
+      retry?.cancel();
+      await inner?.cancel();
+    },
+  );
+  return controller.stream;
 }
 
 /// Real-time couple synchronization backed by Cloud Firestore.
@@ -232,14 +281,13 @@ class FirestoreCoupleSyncService implements CoupleSyncService {
     required void Function(Map<String, dynamic> data) onUpdate,
   }) {
     if (!_online) return null;
-    return _couple(coupleId)
-        .snapshots()
-        .where((s) => s.exists && s.data() != null)
-        .map((s) => s.data()!)
-        .listen(
-          onUpdate,
-          onError: (err) => debugPrint('CoupleSyncService: Snapshot error on $coupleId: $err'),
-        );
+    return resilientStream(
+      () => _couple(coupleId)
+          .snapshots()
+          .where((s) => s.exists && s.data() != null)
+          .map((s) => s.data()!),
+      label: 'couple $coupleId',
+    ).listen(onUpdate);
   }
 
   @override
@@ -256,13 +304,14 @@ class FirestoreCoupleSyncService implements CoupleSyncService {
   }
 
   @override
-  Future<void> sendThinkingOfYouPulse(String coupleId, String senderName) async {
+  Future<void> sendThinkingOfYouPulse(String coupleId, String senderName, {String kind = 'heart'}) async {
     final uid = await _ensureUid();
     if (uid == null) return;
     await updateCouple(coupleId, {
       'lastThinkingOfYou': {
         'senderId': uid,
         'senderName': senderName,
+        'kind': kind,
         'timestamp': FieldValue.serverTimestamp(),
         'iso': DateTime.now().toUtc().toIso8601String(),
       },
@@ -290,22 +339,30 @@ class FirestoreCoupleSyncService implements CoupleSyncService {
         'user2Id': null,
         'user2Name': null,
         'tokens.$uid': FieldValue.delete(),
+        'photos.$uid': FieldValue.delete(),
+        'notifPrefs.$uid': FieldValue.delete(),
+        'birthdays.$uid': FieldValue.delete(),
+        'nudges.$uid': FieldValue.delete(),
+        // The partner first chooses whether a new partner may see the old content.
+        'invitePaused': true,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
       debugPrint('CoupleSyncService: leaveCouple error: $e');
+      rethrow;
     }
   }
 
   @override
-  Future<int> memberCount(String coupleId) async {
-    if (await _ensureUid() == null) return 0;
+  Future<int?> memberCount(String coupleId) async {
+    if (await _ensureUid() == null) return null;
     try {
-      final data = (await _couple(coupleId).get()).data();
-      return (data?['memberIds'] as List?)?.length ?? 0;
+      final snapshot = await _couple(coupleId).get();
+      if (!snapshot.exists) return 0;
+      return (snapshot.data()?['memberIds'] as List?)?.length;
     } catch (e) {
       debugPrint('CoupleSyncService: memberCount error: $e');
-      return 0;
+      return null;
     }
   }
 
@@ -330,16 +387,18 @@ class FirestoreCoupleSyncService implements CoupleSyncService {
   }
 
   @override
-  Future<void> deleteCurrentUser() async {
-    if (!_online) return;
+  Future<bool> deleteCurrentUser() async {
+    if (!_online) return false;
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null) return true;
     try {
       await user.delete();
+      return true;
     } on FirebaseAuthException catch (e) {
-      // e.g. requires-recent-login for linked accounts: at least sign out.
+      // requires-recent-login is avoided by re-authenticating before the
+      // deletion starts (AccountService.prepareForDeletion).
       debugPrint('CoupleSyncService: deleteCurrentUser error: ${e.code}');
-      await FirebaseAuth.instance.signOut();
+      return false;
     }
   }
 

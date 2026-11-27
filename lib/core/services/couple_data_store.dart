@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'couple_sync_service.dart' show resilientStream;
 
 /// Shared content stored under `couples/{coupleId}/{collection}/{docId}`.
 abstract class CoupleDataStore {
@@ -19,6 +20,7 @@ abstract class CoupleDataStore {
     'answers',
     'quiz',
     'whoMore',
+    'reactions',
   ];
 
   String? get currentUid;
@@ -64,13 +66,12 @@ class FirestoreCoupleDataStore implements CoupleDataStore {
     void Function(List<Map<String, dynamic>> docs) onData,
   ) {
     if (!_online) return null;
-    return _col(coupleId, collection)
-        .snapshots()
-        .map((s) => s.docs.map((d) => {...d.data(), 'id': d.id}).toList())
-        .listen(
-          onData,
-          onError: (e) => debugPrint('CoupleDataStore: $collection listen error: $e'),
-        );
+    return resilientStream(
+      () => _col(coupleId, collection)
+          .snapshots()
+          .map((s) => s.docs.map((d) => {...d.data(), 'id': d.id}).toList()),
+      label: '$coupleId/$collection',
+    ).listen(onData);
   }
 
   @override

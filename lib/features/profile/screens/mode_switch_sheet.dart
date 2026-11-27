@@ -57,10 +57,7 @@ class ModeSwitchSheet extends StatelessWidget {
             isSelected: currentMode == RelationshipMode.longDistance,
             theme: theme,
             isDark: isDark,
-            onSelect: () {
-              appState.setRelationshipMode(RelationshipMode.longDistance);
-              Navigator.pop(context);
-            },
+            onSelect: () => _confirmAndSwitch(context, RelationshipMode.longDistance),
           ),
           const SizedBox(height: 14),
 
@@ -73,14 +70,41 @@ class ModeSwitchSheet extends StatelessWidget {
             isSelected: currentMode == RelationshipMode.coLiving,
             theme: theme,
             isDark: isDark,
-            onSelect: () {
-              appState.setRelationshipMode(RelationshipMode.coLiving);
-              Navigator.pop(context);
-            },
+            onSelect: () => _confirmAndSwitch(context, RelationshipMode.coLiving),
           ),
         ],
       ),
     );
+  }
+
+  /// The mode changes for both partners, so ask first; the backend then
+  /// tells the partner about it.
+  Future<void> _confirmAndSwitch(BuildContext context, RelationshipMode mode) async {
+    final appState = Provider.of<AppStateProvider>(context, listen: false);
+    final l10n = AppLocalizations.of(context);
+    final nav = Navigator.of(context);
+    if (appState.currentUser.mode == mode) {
+      nav.pop();
+      return;
+    }
+    final modeName = mode.getTitle(appState.currentLanguage);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.text('mode_confirm_title')),
+        content: Text(l10n.textf(
+          appState.currentUser.isPaired ? 'mode_confirm_body_paired' : 'mode_confirm_body',
+          {'mode': modeName},
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.text('cancel'))),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.text('mode_confirm_btn'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await appState.setRelationshipMode(mode);
+    if (nav.mounted) nav.pop();
   }
 
   Widget _buildModeTile({
