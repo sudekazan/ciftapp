@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/services/notification_service.dart';
+import '../screens/notification_prefs_screen.dart';
 
 /// Shows whether push notifications are on and lets the user turn them on
 /// later (the pairing prompt is shown only once).
@@ -73,6 +74,16 @@ class _NotificationSettingsTileState extends State<NotificationSettingsTile> wit
           subtitle: Text(l10n.text(_isOn ? 'notif_status_on' : 'notif_status_off')),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: _onTap,
+        ),
+        const Divider(height: 1),
+        ListTile(
+          leading: const Icon(Icons.tune_rounded, color: AppColors.secondary),
+          title: Text(l10n.text('notif_prefs_title')),
+          subtitle: Text(l10n.text('notif_prefs_tile_sub')),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const NotificationPrefsScreen()),
+          ),
         ),
       ],
     );

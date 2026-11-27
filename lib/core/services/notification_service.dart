@@ -25,6 +25,29 @@ class NotificationService {
   /// Callback when a foreground notification is received
   Function(RemoteMessage message)? onMessageReceived;
 
+  /// Called with the notification's data when the user taps a push. A tap
+  /// that launched the app is kept until a handler is set.
+  void Function(Map<String, dynamic> data)? _onNotificationTap;
+  Map<String, dynamic>? _pendingTap;
+
+  set onNotificationTap(void Function(Map<String, dynamic> data)? handler) {
+    _onNotificationTap = handler;
+    final pending = _pendingTap;
+    if (handler != null && pending != null) {
+      _pendingTap = null;
+      handler(pending);
+    }
+  }
+
+  void _handleTap(RemoteMessage message) {
+    final handler = _onNotificationTap;
+    if (handler == null) {
+      _pendingTap = message.data;
+    } else {
+      handler(message.data);
+    }
+  }
+
   /// Called with the new token so it can be stored in the couple document
   /// (Cloud Functions send pushes to the partner's token).
   void Function(String token)? onTokenChanged;
@@ -121,11 +144,12 @@ class NotificationService {
       // with an explanation (see requestPermission), which gets far fewer denials.
       await _refreshToken();
 
-      // iOS hides pushes while the app is open unless asked to show them.
+      // While the app is open, pushes are shown inside the app on both
+      // platforms (MainNavigationScreen), so iOS does not show a banner too.
       await messaging.setForegroundNotificationPresentationOptions(
-        alert: true,
+        alert: false,
         badge: true,
-        sound: true,
+        sound: false,
       );
 
       // Listen for token refreshes
@@ -143,9 +167,9 @@ class NotificationService {
       });
 
       // Handle notification opened app event
-      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        debugPrint('NotificationService: App opened via notification: ${message.messageId}');
-      });
+      FirebaseMessaging.onMessageOpenedApp.listen(_handleTap);
+      final initial = await messaging.getInitialMessage();
+      if (initial != null) _handleTap(initial);
     } catch (e) {
       debugPrint('NotificationService: Init error: $e');
     }

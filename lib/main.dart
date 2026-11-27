@@ -19,10 +19,12 @@ import 'core/providers/app_state_provider.dart';
 import 'core/providers/couple_bound_provider.dart';
 import 'core/providers/dreams_provider.dart';
 import 'core/providers/memories_provider.dart';
+import 'core/providers/reactions_provider.dart';
 import 'core/providers/plans_provider.dart';
 import 'core/providers/together_provider.dart';
 import 'core/services/account_service.dart';
 import 'core/services/couple_data_store.dart';
+import 'core/services/deep_link_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/purchase_service.dart';
 import 'core/services/time_zone_service.dart';
@@ -88,6 +90,7 @@ void main() async {
 
   // Initialize Notification Service (FCM & Alerts)
   await NotificationService.instance.init();
+  unawaited(DeepLinkService.instance.init());
 
   // Initialize RevenueCat SDK (non-blocking if not configured). The Firebase uid
   // is the RevenueCat app user id so premium can be shared with the partner.
@@ -124,6 +127,7 @@ List<SingleChildWidget> appProviders({
     bound(() => PlansProvider(store: store)),
     bound(() => TogetherProvider(store: store)),
     bound(() => MemoriesProvider(store: store)),
+    bound(() => ReactionsProvider(store: store)),
   ];
 }
 

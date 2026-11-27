@@ -1,5 +1,4 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,14 +6,21 @@ import '../core/constants/app_colors.dart';
 import '../core/localization/app_localizations.dart';
 import '../core/premium/premium_gate.dart';
 import '../core/providers/app_state_provider.dart';
+import '../core/providers/memories_provider.dart';
 import '../core/services/account_service.dart';
+import '../core/services/deep_link_service.dart';
+import 'auth/screens/pairing_screen.dart';
+import '../core/services/connection_status.dart';
 import '../core/services/notification_service.dart';
+import '../core/widgets/offline_banner.dart';
 import '../core/services/purchase_service.dart';
 import 'dreams/screens/dreams_screen.dart';
 import 'home/screens/home_screen.dart';
 import 'memories/screens/memories_screen.dart';
+import 'memories/screens/memory_detail_screen.dart';
 import 'plans/screens/plans_screen.dart';
 import 'profile/widgets/account_backup_card.dart';
+import 'together/screens/daily_question_detail_screen.dart';
 import 'together/screens/together_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -25,10 +31,24 @@ class MainNavigationScreen extends StatefulWidget {
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
+class _MainNavigationScreenState extends State<MainNavigationScreen> with WidgetsBindingObserver {
   late int _currentIndex;
   bool _firstFrameDone = false;
   bool _pairingPromptsStarted = false;
+  bool _soloPromptChecked = false;
+
+  static const _celebratedAtKey = 'ciftapp_paired_celebrated_at';
+  static const _soloBackupMemories = 3;
+
+  /// Tab that a push of [type] belongs to.
+  static int? tabForNotification(String? type) => switch (type) {
+        'thinking_of_you' || 'reunion' || 'reminder' || 'celebration' || 'mode' => 0,
+        'note' || 'bucket' || 'reaction_note' => 1,
+        'events' || 'tasks' || 'shopping' || 'event_reminder' || 'task_done' || 'shopping_done' => 2,
+        'daily_question' || 'watchlist' || 'nudge' || 'reaction_answer' => 3,
+        'memory' || 'countdowns' || 'reaction_memory' => 4,
+        _ => null,
+      };
 
   static const _notifPromptKey = 'ciftapp_notif_prompted';
   static const _backupPromptKey = 'ciftapp_backup_prompted';
@@ -41,32 +61,107 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
-    // Android does not show a push while the app is open (iOS does, see
-    // NotificationService.init), so show it inside the app instead.
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      NotificationService.instance.onMessageReceived = _showForegroundMessage;
-    }
+    WidgetsBinding.instance.addObserver(this);
+    // Pushes that arrive while the app is open are shown inside the app on
+    // both platforms (see NotificationService.init).
+    NotificationService.instance.onMessageReceived = _showForegroundMessage;
+    NotificationService.instance.onNotificationTap = _openFromNotification;
+    DeepLinkService.instance.pendingInviteCode.addListener(_handleInviteLink);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _firstFrameDone = true;
       _maybeStartPairingPrompts();
+      _handleInviteLink();
     });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    DeepLinkService.instance.pendingInviteCode.removeListener(_handleInviteLink);
     if (NotificationService.instance.onMessageReceived == _showForegroundMessage) {
       NotificationService.instance.onMessageReceived = null;
     }
+    NotificationService.instance.onNotificationTap = null;
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Photos that could not be uploaded earlier are retried when the app returns.
+    if (state == AppLifecycleState.resumed && mounted) {
+      Provider.of<MemoriesProvider>(context, listen: false).retryPendingUploads();
+    }
+  }
+
+  /// Opens the tab of the push and, when there is one, the item itself: the
+  /// memory, or today's question. Other types stop at their tab.
+  void _openFromNotification(Map<String, dynamic> data) {
+    final type = data['type'] as String?;
+    final tab = tabForNotification(type);
+    if (tab == null || !mounted) return;
+    final nav = Navigator.of(context);
+    nav.popUntil((route) => route.isFirst);
+    setState(() => _currentIndex = tab);
+    final detail = _detailScreenFor(type, data);
+    if (detail != null) nav.push(MaterialPageRoute(builder: (_) => detail));
+  }
+
+  Widget? _detailScreenFor(String? type, Map<String, dynamic> data) {
+    switch (type) {
+      case 'memory' || 'reaction_memory':
+        final id = (data['memoryId'] ?? data['targetId']) as String?;
+        // Not synced yet (or deleted): the Memories tab is enough.
+        final memory = id == null
+            ? null
+            : Provider.of<MemoriesProvider>(context, listen: false).memories.where((m) => m.id == id).firstOrNull;
+        return memory == null ? null : MemoryDetailScreen(memory: memory);
+      case 'daily_question' || 'reaction_answer':
+        return const DailyQuestionDetailScreen();
+      case 'nudge':
+        // The quiz / who-more games have their own tab cards.
+        return data['kind'] == 'daily' ? const DailyQuestionDetailScreen() : null;
+      default:
+        return null;
+    }
+  }
+
+  /// An invite link was opened (`yanyana://davet?kod=...`).
+  void _handleInviteLink() {
+    if (!mounted || DeepLinkService.instance.pendingInviteCode.value == null) return;
+    final code = DeepLinkService.instance.takeInviteCode();
+    final appState = Provider.of<AppStateProvider>(context, listen: false);
+    if (code == null) return;
+    if (appState.currentUser.isPaired) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).text('invite_link_already_paired'))),
+      );
+      return;
+    }
+    if (code == appState.currentUser.inviteCode) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PairingScreen(isModal: true, initialCode: code)),
+    );
   }
 
   void _showForegroundMessage(RemoteMessage message) {
     final n = message.notification;
     if (!mounted || n == null) return;
+    // The "thinking of you" pulse already opens its own dialog on the home screen.
+    if (message.data['type'] == 'thinking_of_you') return;
     final text = [n.title, n.body].whereType<String>().where((t) => t.isNotEmpty).join('\n');
     if (text.isEmpty) return;
+    final tab = tabForNotification(message.data['type'] as String?);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+      SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+        action: tab == null
+            ? null
+            : SnackBarAction(
+                label: AppLocalizations.of(context).text('notif_open'),
+                onPressed: () => _openFromNotification(message.data),
+              ),
+      ),
     );
   }
 
@@ -74,7 +169,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Also fires when the partner joins while this screen is open.
-    context.watch<AppStateProvider>();
+    final coupleId = context.watch<AppStateProvider>().coupleId;
+    ConnectionStatus.instance.watch(coupleId);
+    context.watch<MemoriesProvider>();
     if (_firstFrameDone) WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartPairingPrompts());
   }
 
@@ -85,18 +182,62 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   /// sequenced so none of them ever overlap.
   Future<void> _maybeStartPairingPrompts() async {
     if (!mounted || _pairingPromptsStarted) return;
-    if (!Provider.of<AppStateProvider>(context, listen: false).currentUser.isPaired) return;
+    if (!Provider.of<AppStateProvider>(context, listen: false).currentUser.isPaired) {
+      await _maybeSuggestSoloBackup();
+      return;
+    }
     _pairingPromptsStarted = true;
-    await _maybeShowPairedPaywall();
+    // The pairing moment is celebrated first; the paywall waits for a later
+    // visit so it never interrupts it.
+    final celebratedNow = await _maybeCelebratePairing();
+    if (!mounted) return;
+    if (!celebratedNow) await _maybeShowPairedPaywall();
     if (!mounted) return;
     await _maybeAskForNotifications();
     if (!mounted) return;
     await _maybeShowAccountBackupPrompt();
   }
 
+  /// Once, when the couple pairs. Returns whether it was shown now.
+  Future<bool> _maybeCelebratePairing() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_celebratedAtKey) != null) return false;
+    await prefs.setString(_celebratedAtKey, DateTime.now().toIso8601String());
+    // Users of earlier builds already saw the paywall after pairing.
+    if ((prefs.getBool(_pairedPaywallKey) ?? false) || !mounted) return false;
+    final l10n = AppLocalizations.of(context);
+    final appState = Provider.of<AppStateProvider>(context, listen: false);
+    final partner = appState.currentUser.partnerName ?? l10n.text('partner_fallback');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.favorite_rounded, color: AppColors.primary, size: 40),
+        title: Text(l10n.text('paired_celebrate_title'), textAlign: TextAlign.center),
+        content: Text(l10n.textf('paired_celebrate_body', {'name': partner}), textAlign: TextAlign.center),
+        actions: [
+          ElevatedButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.text('paired_celebrate_btn'))),
+        ],
+      ),
+    );
+    return true;
+  }
+
+  /// A solo user also loses everything on a new phone: suggest backing up
+  /// once they have a few memories.
+  Future<void> _maybeSuggestSoloBackup() async {
+    if (_soloPromptChecked || !mounted) return;
+    final count = Provider.of<MemoriesProvider>(context, listen: false).memories.length;
+    if (count < _soloBackupMemories) return;
+    _soloPromptChecked = true;
+    await _maybeShowAccountBackupPrompt();
+  }
+
   Future<void> _maybeShowPairedPaywall() async {
     final prefs = await SharedPreferences.getInstance();
     if ((prefs.getBool(_pairedPaywallKey) ?? false) || !PurchaseService.instance.isConfigured) return;
+    // Not in the same visit as the celebration: at least a few hours later.
+    final celebrated = DateTime.tryParse(prefs.getString(_celebratedAtKey) ?? '');
+    if (celebrated != null && DateTime.now().difference(celebrated) < const Duration(hours: 6)) return;
     // Users of earlier builds already had their one prompt after setup.
     if (prefs.getBool(_legacyOnboardingPaywallKey) ?? false) {
       await prefs.setBool(_pairedPaywallKey, true);
@@ -217,7 +358,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         index: _currentIndex,
         children: pages,
       ),
-      bottomNavigationBar: Container(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const OfflineBanner(),
+          Container(
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkCardBg : Colors.white,
           border: Border(
@@ -239,7 +384,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildNavItem(0, Icons.home_rounded, Icons.home_outlined, l10n.text('nav_home')),
                 _buildNavItem(1, Icons.auto_awesome_rounded, Icons.auto_awesome_outlined, l10n.text('nav_dreams')),
@@ -251,44 +395,60 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
         ),
       ),
+        ],
+      ),
     );
   }
+
+  static const _tabCount = 5;
 
   Widget _buildNavItem(int index, IconData activeIcon, IconData inactiveIcon, String label) {
     final isSelected = _currentIndex == index;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final color = isSelected ? AppColors.primary : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary);
 
-    return InkWell(
-      onTap: () => _onTabTapped(index),
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? AppColors.primaryDark.withValues(alpha: 0.3) : AppColors.primarySoft)
-              : Colors.transparent,
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: AppLocalizations.of(context).textf('a11y_tab', {'label': label, 'i': index + 1, 'n': _tabCount}),
+        excludeSemantics: true,
+        child: InkWell(
+          key: Key('nav_$index'),
+          onTap: () => _onTabTapped(index),
           borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isSelected ? activeIcon : inactiveIcon,
-              color: isSelected ? AppColors.primary : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
-              size: 22,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? (isDark ? AppColors.primaryDark.withValues(alpha: 0.3) : AppColors.primarySoft)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? AppColors.primary : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(isSelected ? activeIcon : inactiveIcon, color: color, size: 22),
+                const SizedBox(height: 4),
+                // Long labels shrink instead of overflowing at large text sizes.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
