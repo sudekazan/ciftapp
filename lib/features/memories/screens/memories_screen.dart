@@ -82,16 +82,18 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                   title: Text(DateFormat('d MMMM yyyy', _lang).format(targetDate)),
                   onTap: () async {
                     final today = DateUtils.dateOnly(DateTime.now());
-                    // A yearly day (birthday, anniversary) may lie in the past.
-                    final first = yearly ? DateTime(1950) : today;
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: targetDate.isBefore(first) ? first : targetDate,
-                      firstDate: first,
+                      initialDate: targetDate,
+                      firstDate: DateTime(1950),
                       lastDate: today.add(const Duration(days: 365 * 3)),
                     );
                     if (picked != null) {
-                      setModalState(() => targetDate = picked);
+                      setModalState(() {
+                        targetDate = picked;
+                        // A past day (birthday, anniversary) only makes sense yearly.
+                        if (picked.isBefore(today)) yearly = true;
+                      });
                     }
                   },
                 ),
