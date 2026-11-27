@@ -223,6 +223,55 @@ test('leaving: the remaining partner keeps the space', async () => {
   await assertSucceeds(getDoc(doc(db('bob'), 'couples', 'cpl_a')));
 });
 
+test('a member cannot kick the partner out', async () => {
+  await pairedCouple();
+  await assertFails(
+    updateDoc(doc(db('alice'), 'couples', 'cpl_a'), {
+      memberIds: ['alice'],
+      user1Id: 'alice',
+      user2Id: null,
+      user2Name: null,
+    }),
+  );
+});
+
+test("a member can change only their own token, photo, counters, notification prefs and birthday", async () => {
+  await pairedCouple();
+  await assertSucceeds(
+    updateDoc(doc(db('alice'), 'couples', 'cpl_a'), {
+      'tokens.alice': 'new',
+      'photos.alice': 'https://example.com/a.jpg',
+      'pulseCount.alice': { day: '2030-01-01', n: 1 },
+      'notifPrefs.alice': { off: ['pulse'], quiet: true, quietStart: 23, quietEnd: 8 },
+      'birthdays.alice': '1998-06-10',
+      'nudges.alice': { day: '2030-01-01', kind: 'daily', iso: '2030-01-01T10:00:00Z' },
+    }),
+  );
+  await assertFails(updateDoc(doc(db('alice'), 'couples', 'cpl_a'), { 'nudges.bob': { day: '2030-01-01', kind: 'daily' } }));
+  await assertFails(updateDoc(doc(db('alice'), 'couples', 'cpl_a'), { 'tokens.bob': 'stolen' }));
+  await assertFails(updateDoc(doc(db('alice'), 'couples', 'cpl_a'), { 'notifPrefs.bob': { off: ['pulse'] } }));
+  await assertFails(updateDoc(doc(db('alice'), 'couples', 'cpl_a'), { 'birthdays.bob': '2000-01-01' }));
+  await assertFails(updateDoc(doc(db('alice'), 'couples', 'cpl_a'), { 'photos.bob': 'x' }));
+  await assertFails(updateDoc(doc(db('alice'), 'couples', 'cpl_a'), { 'remindedDay.alice': '2030-01-01' }));
+});
+
+test('nobody can join while the invite is paused after a partner left', async () => {
+  await pairedCouple();
+  await assertSucceeds(
+    updateDoc(doc(db('bob'), 'couples', 'cpl_a'), {
+      memberIds: ['alice'],
+      user2Id: null,
+      user2Name: null,
+      'tokens.bob': deleteField(),
+      invitePaused: true,
+    }),
+  );
+  await assertFails(updateDoc(doc(db('carol'), 'couples', 'cpl_a'), joinUpdate('carol')));
+  // The remaining partner decides; then a new partner can join.
+  await assertSucceeds(updateDoc(doc(db('alice'), 'couples', 'cpl_a'), { invitePaused: false }));
+  await assertSucceeds(updateDoc(doc(db('carol'), 'couples', 'cpl_a'), joinUpdate('carol')));
+});
+
 test('a shared couple cannot be deleted; the last member can delete it', async () => {
   await pairedCouple();
   await assertFails(deleteDoc(doc(db('alice'), 'couples', 'cpl_a')));
@@ -271,4 +320,78 @@ test('only couple members can upload and view photos', async () => {
       contentType: 'image/jpeg',
     }),
   );
+});
+
+// --- Zaman kapsülü ---
+
+const future = () => Date.now() + 7 * 24 * 60 * 60 * 1000;
+
+test('a locked capsule keeps its text out of the shared note', async () => {
+  await pairedCouple();
+  const note = { id: 'n1', title: 'Gelecek', authorId: 'alice', unlockAtMs: future() };
+  await assertFails(setDoc(doc(db('alice'), 'couples', 'cpl_a', 'notes', 'n1'), { ...note, content: 'Gizli' }));
+  await assertSucceeds(
+    setDoc(doc(db('alice'), 'couples', 'cpl_a', 'notes', 'n1'), { ...note, content: '', sealed: true }),
+  );
+  // Ortak not açıkken metin serbest.
+  await assertSucceeds(
+    setDoc(doc(db('alice'), 'couples', 'cpl_a', 'notes', 'n2'), { id: 'n2', content: 'Merhaba', unlockAtMs: null }),
+  );
+});
+
+test('only the author can read a sealed capsule text', async () => {
+  await pairedCouple();
+  const sealedRef = (uid) => doc(db(uid), 'couples', 'cpl_a', 'sealed', 'n1');
+  await assertFails(setDoc(sealedRef('bob'), { content: 'x', authorId: 'alice', unlockAtMs: future() }));
+  await assertSucceeds(setDoc(sealedRef('alice'), { content: 'Gizli', authorId: 'alice', unlockAtMs: future() }));
+  await assertSucceeds(getDoc(sealedRef('alice')));
+  await assertFails(getDoc(sealedRef('bob')));
+  await assertFails(getDocs(collection(db('bob'), 'couples', 'cpl_a', 'sealed')));
+  await assertFails(getDoc(sealedRef('mallory')));
+  // Partner mührü kendine geçiremez.
+  await assertFails(updateDoc(sealedRef('bob'), { authorId: 'bob' }));
+  await assertFails(setDoc(sealedRef('bob'), { content: 'x', authorId: 'bob', unlockAtMs: 0 }));
+});
+
+// --- Anı başına foto sınırı ---
+
+const photos = (n) => Array.from({ length: n }, (_, i) => `https://example.com/${i}.jpg`);
+
+test('free couples can add up to 3 photos per memory', async () => {
+  await pairedCouple();
+  const ref = (uid, id) => doc(db(uid), 'couples', 'cpl_a', 'memories', id);
+  await assertSucceeds(setDoc(ref('alice', 'm1'), { id: 'm1', imageUrls: photos(3) }));
+  await assertFails(setDoc(ref('alice', 'm2'), { id: 'm2', imageUrls: photos(4) }));
+  await assertFails(updateDoc(ref('bob', 'm1'), { imageUrls: photos(4) }));
+});
+
+test('premium couples can add up to 20 photos per memory', async () => {
+  await pairedCouple();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), 'couples', 'cpl_a'), { premiumUntil: new Date(Date.now() + 86400000) });
+  });
+  const ref = (id) => doc(db('bob'), 'couples', 'cpl_a', 'memories', id);
+  await assertSucceeds(setDoc(ref('m1'), { id: 'm1', imageUrls: photos(20) }));
+  await assertFails(setDoc(ref('m2'), { id: 'm2', imageUrls: photos(21) }));
+});
+
+test("a user's own fresh subscription counts before the couple is updated", async () => {
+  await pairedCouple();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users', 'alice'), { premiumUntil: new Date(Date.now() + 86400000) });
+  });
+  await assertSucceeds(
+    setDoc(doc(db('alice'), 'couples', 'cpl_a', 'memories', 'm1'), { id: 'm1', imageUrls: photos(10) }),
+  );
+});
+
+test('old memories over the limit can still be edited without adding photos', async () => {
+  await pairedCouple();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'couples', 'cpl_a', 'memories', 'old'), { id: 'old', imageUrls: photos(8) });
+  });
+  const ref = doc(db('alice'), 'couples', 'cpl_a', 'memories', 'old');
+  await assertSucceeds(updateDoc(ref, { title: 'Yeni başlık' }));
+  await assertSucceeds(updateDoc(ref, { imageUrls: photos(7) }));
+  await assertFails(updateDoc(ref, { imageUrls: photos(9) }));
 });

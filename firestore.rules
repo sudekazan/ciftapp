@@ -51,16 +51,33 @@ service cloud.firestore {
           && request.resource.data.user2Id == resource.data.user2Id;
       }
 
+      // Yalnızca isteği yapan kişi ayrılabilir; partnerini alandan atamaz.
       function shrinksToOne() {
         return request.resource.data.memberIds.size() == 1
           && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+          && !(uid() in request.resource.data.memberIds)
           && request.resource.data.user1Id == request.resource.data.memberIds[0]
           && request.resource.data.user2Id == null;
       }
 
+      // Kişiye ait harita alanlarında (token, dil, saat dilimi, fotoğraf,
+      // sinyal sayacı, bildirim tercihleri, doğum günü, "hatırlat") her üye yalnızca
+      // kendi anahtarını değiştirebilir.
+      function onlyOwnKey(field) {
+        return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([uid()]);
+      }
+
+      function touchesOnlyOwnKeys() {
+        return onlyOwnKey('tokens') && onlyOwnKey('langs') && onlyOwnKey('tz')
+          && onlyOwnKey('photos') && onlyOwnKey('pulseCount')
+          && onlyOwnKey('notifPrefs') && onlyOwnKey('birthdays') && onlyOwnKey('nudges');
+      }
+
+      // Partner ayrıldıktan sonra kalan kişi karar verene kadar kimse katılamaz.
       function joinsWithInvite() {
         return signedIn()
           && resource.data.user2Id == null
+          && resource.data.get('invitePaused', false) != true
           && resource.data.user1Id != uid()
           && request.resource.data.user2Id == uid()
           && request.resource.data.memberIds == [resource.data.user1Id, uid()]
@@ -82,16 +99,74 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(['premiumUntil', 'premiumOwner']);
 
       allow update: if (isMember(resource.data)
-          && !changedKeys().hasAny(['premiumUntil', 'premiumOwner', 'coupleId', 'inviteCode'])
+          && !changedKeys().hasAny(['premiumUntil', 'premiumOwner', 'coupleId', 'inviteCode', 'remindedDay'])
+          && touchesOnlyOwnKeys()
           && (keepsMembers() || shrinksToOne()))
         || joinsWithInvite();
 
       // Belge yalnızca tek kalan üye tarafından silinebilir (hesap silme).
       allow delete: if isMember(resource.data) && resource.data.memberIds.size() == 1;
 
-      // Ortak içerik: anılar, görevler, notlar, cevaplar...
+      function member() {
+        return isMember(coupleData(coupleId));
+      }
+
+      // Ortak içerik: görevler, cevaplar, tepkiler... (anılar, notlar ve
+      // mühürlü kapsüller aşağıda ayrıca kurallı).
       match /{collection}/{docId} {
-        allow read, write: if isMember(coupleData(coupleId));
+        allow read, write: if !(collection in ['memories', 'notes', 'sealed']) && member();
+      }
+
+      // --- Anılar: anı başına foto sınırı (limits.dart / Remote Config
+      // varsayılanları: ücretsiz 3, premium 20). Premium = çiftin ya da
+      // yazanın kendi premiumUntil'i (ikisini de yalnızca sunucu yazar).
+      function isPremium() {
+        let couple = coupleData(coupleId);
+        let userPath = /databases/$(database)/documents/users/$(uid());
+        return (couple.get('premiumUntil', null) is timestamp && couple.premiumUntil > request.time)
+          || (exists(userPath) && get(userPath).data.get('premiumUntil', null) is timestamp
+              && get(userPath).data.premiumUntil > request.time);
+      }
+
+      function photoCount(data) {
+        return data.get('imageUrls', []).size();
+      }
+
+      function photosAllowed() {
+        return photoCount(request.resource.data) <= 3
+          || (photoCount(request.resource.data) <= 20 && isPremium());
+      }
+
+      match /memories/{memoryId} {
+        allow read, delete: if member();
+        allow create: if member() && photosAllowed();
+        // Eski anılarda sınırdan fazla foto olabilir: foto sayısı artmadıkça
+        // düzenleme serbest.
+        allow update: if member()
+          && (photoCount(request.resource.data) <= photoCount(resource.data) || photosAllowed());
+      }
+
+      // --- Notlar: kilitli zaman kapsülünün metni notta durmaz ---
+      function lockedCapsule() {
+        return request.resource.data.get('unlockAtMs', 0) is int
+          && request.resource.data.get('unlockAtMs', 0) > request.time.toMillis();
+      }
+
+      match /notes/{noteId} {
+        allow read, delete: if member();
+        allow create, update: if member()
+          && (!lockedCapsule() || request.resource.data.get('content', '') == '');
+      }
+
+      // --- Mühürlü kapsül metni: yalnızca yazarı okuyabilir. Sunucu
+      // (notifyUnlockedNotes) vakti gelince metni nota kopyalar ve bu belgeyi siler.
+      match /sealed/{noteId} {
+        allow create: if member() && request.resource.data.authorId == uid();
+        allow update: if member() && resource.data.authorId == uid()
+          && request.resource.data.authorId == uid();
+        allow read: if member() && resource.data.authorId == uid();
+        // Silmek metni açmaz; hesap silme / temizlik için her üye silebilir.
+        allow delete: if member();
       }
     }
 

@@ -2,8 +2,36 @@
   "indexes": [],
   "fieldOverrides": [
     {
+      "collectionGroup": "sealed",
+      "fieldPath": "unlockAtMs",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "notes",
       "fieldPath": "unlockAtMs",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "events",
+      "fieldPath": "date",
       "indexes": [
         {
           "order": "ASCENDING",
