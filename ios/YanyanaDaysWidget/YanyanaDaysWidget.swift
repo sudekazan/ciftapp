@@ -18,11 +18,15 @@ struct DaysEntry: TimelineEntry {
     let date: Date
     let days: Int?
     let isPaired: Bool
+    /// Days left until the reunion (0 = today), when one is planned.
+    var reunionDays: Int? = nil
+    var reunionLocation: String? = nil
+    var english: Bool = false
 }
 
 struct DaysProvider: TimelineProvider {
     func placeholder(in context: Context) -> DaysEntry {
-        DaysEntry(date: Date(), days: 128, isPaired: true)
+        DaysEntry(date: Date(), days: 128, isPaired: true, reunionDays: 12)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (DaysEntry) -> Void) {
@@ -30,7 +34,7 @@ struct DaysProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DaysEntry>) -> Void) {
-        // The count only changes once a day, so one refresh right after local
+        // The counts only change once a day, so one refresh right after local
         // midnight is enough; iOS may still refresh opportunistically.
         let entry = loadEntry()
         let next = Calendar.current.nextDate(
@@ -41,21 +45,51 @@ struct DaysProvider: TimelineProvider {
         completion(Timeline(entries: [entry], policy: .after(next)))
     }
 
+    /// "yyyy-MM-dd" (new key) or the older local ISO text without a time zone.
+    private static func parseDay(_ text: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: String(text.prefix(10)))
+    }
+
     private func loadEntry() -> DaysEntry {
         let defaults = UserDefaults(suiteName: appGroupId)
         let isPaired = defaults?.bool(forKey: "is_paired") ?? false
-        guard let startString = defaults?.string(forKey: "relationship_start_date"),
-              let startDate = ISO8601DateFormatter().date(from: startString)
-        else {
-            return DaysEntry(date: Date(), days: nil, isPaired: isPaired)
+        let english = defaults?.string(forKey: "language") == "en"
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+
+        var reunionDays: Int? = nil
+        if let ms = defaults?.object(forKey: "reunion_at_ms") as? Int {
+            let reunion = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(ms) / 1000))
+            let left = calendar.dateComponents([.day], from: today, to: reunion).day ?? -1
+            if left >= 0 { reunionDays = left }
         }
-        let days = Calendar.current.dateComponents([.day], from: startDate, to: Date()).day
-        return DaysEntry(date: Date(), days: days, isPaired: isPaired)
+        let location = defaults?.string(forKey: "reunion_location")
+
+        let startText = defaults?.string(forKey: "relationship_start_day")
+            ?? defaults?.string(forKey: "relationship_start_date")
+        guard let text = startText, let startDate = DaysProvider.parseDay(text) else {
+            return DaysEntry(date: Date(), days: nil, isPaired: isPaired,
+                             reunionDays: reunionDays, reunionLocation: location, english: english)
+        }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: startDate), to: today).day
+        return DaysEntry(date: Date(), days: days, isPaired: isPaired,
+                         reunionDays: reunionDays, reunionLocation: location, english: english)
     }
 }
 
 struct YanyanaDaysWidgetView: View {
     var entry: DaysEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var reunionText: String? {
+        guard let left = entry.reunionDays else { return nil }
+        if left == 0 { return entry.english ? "Reunion today! 💗" : "Bugün buluşma günü! 💗" }
+        return entry.english ? "\(left) days to reunion ✈️" : "Buluşmaya \(left) gün ✈️"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -65,13 +99,27 @@ struct YanyanaDaysWidgetView: View {
                 Text("\(days)")
                     .font(.system(size: 34, weight: .heavy, design: .rounded))
                     .foregroundColor(.white)
-                Text("gün birlikte")
+                Text(entry.english ? "days together" : "gün birlikte")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.white.opacity(0.9))
             } else {
                 Text("Yanyana")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.white)
+            }
+            if let reunion = reunionText {
+                Spacer(minLength: 2)
+                Text(reunion)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                if family != .systemSmall, let place = entry.reunionLocation, !place.isEmpty {
+                    Text(place)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.white.opacity(0.85))
+                        .lineLimit(1)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -93,7 +141,7 @@ struct YanyanaDaysWidget: Widget {
             YanyanaDaysWidgetView(entry: entry)
         }
         .configurationDisplayName("Yanyana")
-        .description("Birlikte geçirdiğiniz gün sayısını gösterir.")
+        .description("Birlikte geçirdiğiniz günleri ve buluşmaya kalan süreyi gösterir.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -101,6 +149,6 @@ struct YanyanaDaysWidget: Widget {
 #Preview(as: .systemSmall) {
     YanyanaDaysWidget()
 } timeline: {
-    DaysEntry(date: .now, days: 128, isPaired: true)
+    DaysEntry(date: .now, days: 128, isPaired: true, reunionDays: 12)
     DaysEntry(date: .now, days: nil, isPaired: false)
 }

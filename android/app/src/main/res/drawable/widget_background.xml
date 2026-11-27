@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Beyaz yazının iki uçta da 4.5:1 üstü kontrastı olsun diye biraz koyu tutuldu (#B83A4B → #C94458). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:endColor="#C94458"
+        android:startColor="#B83A4B" />
+    <corners android:radius="20dp" />
+</shape>

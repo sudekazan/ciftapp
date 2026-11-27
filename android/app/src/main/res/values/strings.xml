@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget picker (phone language). The texts inside the widget come from the app. -->
+    <string name="widget_description">Days together and the countdown to your reunion</string>
+</resources>

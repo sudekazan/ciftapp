@@ -32,6 +32,7 @@ ol li{margin:6px 0}
 </ol>
 
 <div class="actions">
+  <a class="btn" id="openApp" href="#" hidden>Uygulamada Aç</a>
   <a class="btn secondary" id="ios" href="#" hidden>App Store</a>
   <a class="btn secondary" id="android" href="https://play.google.com/store/apps/details?id=com.sudekazan.yanyana">Google Play</a>
 </div>
@@ -43,7 +44,13 @@ var APP_STORE_ID = "";
 var params = new URLSearchParams(location.search);
 var code = (params.get("kod") || params.get("code") || "").toUpperCase();
 var valid = /^CFT-[A-HJ-NP-Z2-9]{6}$/.test(code);
-if (valid) document.getElementById("code").textContent = code;
+if (valid) {
+  document.getElementById("code").textContent = code;
+  // Uygulama yüklüyse kodu otomatik doldurarak açar.
+  var openApp = document.getElementById("openApp");
+  openApp.href = "yanyana://davet?kod=" + encodeURIComponent(code);
+  openApp.hidden = false;
+}
 
 if (APP_STORE_ID) {
   var ios = document.getElementById("ios");
@@ -57,6 +64,7 @@ if (en) {
   document.getElementById("title").textContent = "You're invited to Yanyana 💌";
   document.getElementById("lead").textContent = "Your partner created a private space for the two of you. Download the app and enter the code below to pair.";
   document.getElementById("copy").textContent = "Copy Code";
+  document.getElementById("openApp").textContent = "Open in App";
   document.getElementById("stepsTitle").textContent = "How do I pair?";
   var steps = ["Download Yanyana.", "During setup choose \"My partner has an invite code\".", "Enter the code above and your shared space is ready!"];
   document.querySelectorAll("#steps li").forEach(function (li, i) { li.textContent = steps[i]; });
