@@ -56,9 +56,10 @@ test('newAnswerers ignores meta fields', () => {
 });
 
 test('messages are localized', () => {
-  assert.match(h.message('tr', 'thinking', 'Ayşe').title, /seni düşünüyor/);
-  assert.match(h.message('en', 'thinking', 'Ayşe').title, /thinking of you/);
-  assert.match(h.message('xx', 'note', 'Ayşe', true).body, /Zaman kapsülü/);
+  assert.equal(h.message('tr', 'thinking').title, 'Sevgilin seni düşünüyor 💗');
+  assert.equal(h.message('en', 'thinking').title, 'Your love is thinking of you 💗');
+  assert.match(h.message('xx', 'note', true).body, /Zaman kapsülü/);
+  assert.doesNotMatch(h.message('tr', 'memory', 'Tatil').title, /Ayşe/);
 });
 
 test('milestoneFor matches anniversaries, 500-day steps and monthiversaries on the calendar', () => {
@@ -105,12 +106,13 @@ test('dayOf reads the date part of client ISO strings', () => {
 test('localNow uses the member time zone, then the offset, then UTC', () => {
   const now = Date.UTC(2026, 10, 16, 22, 30); // 16 Kasım 22:30 UTC
   const zoned = { tz: { a: { name: 'Europe/Istanbul' }, b: { offsetMinutes: -300 } } };
-  assert.deepEqual(h.localNow(zoned, 'a', now), { day: '2026-11-17', hour: 1 });
-  assert.deepEqual(h.localNow(zoned, 'b', now), { day: '2026-11-16', hour: 17 });
-  assert.deepEqual(h.localNow({}, 'a', now), { day: '2026-11-16', hour: 22 });
+  assert.deepEqual(h.localNow(zoned, 'a', now), { day: '2026-11-17', hour: 1, minute: 30 });
+  assert.deepEqual(h.localNow(zoned, 'b', now), { day: '2026-11-16', hour: 17, minute: 30 });
+  assert.deepEqual(h.localNow({}, 'a', now), { day: '2026-11-16', hour: 22, minute: 30 });
   assert.deepEqual(h.localNow({ tz: { a: { name: 'Not/AZone', offsetMinutes: 60 } } }, 'a', now), {
     day: '2026-11-16',
     hour: 23,
+    minute: 30,
   });
 });
 
@@ -150,11 +152,176 @@ test('isFreshItem skips items uploaded from before pairing or long ago', () => {
 });
 
 test('new item and reunion messages include who and what', () => {
-  assert.match(h.message('tr', 'shopping', 'Ayşe', 'Süt').title, /Ayşe alışveriş/);
-  assert.equal(h.message('tr', 'shopping', 'Ayşe', 'Süt').body, 'Süt');
-  assert.match(h.message('en', 'bucket', 'Berk', 'Paris').title, /Berk added a new dream/);
-  assert.equal(h.message('tr', 'reunionChanged', 'Ayşe', '20 Kasım', 'İzmir').body, '20 Kasım · İzmir');
-  assert.equal(h.message('en', 'reunionChanged', 'Ayşe', 'November 20', '').body, 'November 20');
+  assert.match(h.message('tr', 'shopping', 'Süt').title, /^Sevgilin alışveriş/);
+  assert.equal(h.message('tr', 'shopping', 'Süt').body, 'Süt');
+  assert.match(h.message('en', 'bucket', 'Paris').title, /^Your love added a new dream/);
+  assert.equal(h.message('tr', 'reunionChanged', '20 Kasım', 'İzmir').body, '20 Kasım · İzmir');
+  assert.equal(h.message('en', 'reunionChanged', 'November 20', '').body, 'November 20');
+  assert.match(h.message('tr', 'reunionRemoved').title, /kaldırdı/);
   assert.equal(h.message('tr', 'reunionTomorrow', '').body, 'Geri sayım bitmek üzere.');
   assert.match(h.message('en', 'specialDayToday', 'Birthday').title, /Today: Birthday/);
+});
+
+test('yearly special days remind every year, also across new year', () => {
+  assert.equal(h.yearlyReminderFor('2019-06-10', '2026-06-10'), 'today');
+  assert.equal(h.yearlyReminderFor('2019-06-10', '2026-06-09'), 'tomorrow');
+  assert.equal(h.yearlyReminderFor('2019-01-01', '2026-12-31'), 'tomorrow');
+  assert.equal(h.yearlyReminderFor('2019-06-10', '2026-06-11'), null);
+});
+
+test('pulse pushes are throttled when the same sender taps repeatedly', () => {
+  const p = (sec, sender = 'a') => ({ senderId: sender, iso: `2026-01-01T00:00:${String(sec).padStart(2, '0')}Z` });
+  assert.equal(h.shouldPushPulse(p(0), null), true);
+  assert.equal(h.shouldPushPulse(p(10), p(0)), false);
+  assert.equal(h.shouldPushPulse(p(30), p(0)), true);
+  assert.equal(h.shouldPushPulse(p(5, 'b'), p(0, 'a')), true);
+  assert.equal(h.shouldPushPulse(p(0), p(0)), false);
+});
+
+test('bookkeeping-only couple writes are ignored', () => {
+  assert.equal(h.onlyBookkeepingChanged({ a: 1, remindedDay: {} }, { a: 1, remindedDay: { x: '2026-01-01' } }), true);
+  assert.equal(h.onlyBookkeepingChanged({ a: 1 }, { a: 2 }), false);
+});
+
+test('notification prefs: defaults, muted categories and quiet hours across midnight', () => {
+  assert.deepEqual(h.notifPrefsOf({}, 'a'), { off: [], on: [], quiet: true, quietStart: 23, quietEnd: 8 });
+  const prefs = h.notifPrefsOf({ notifPrefs: { a: { off: ['pulse', 'nope'], quiet: false, quietStart: 99 } } }, 'a');
+  assert.deepEqual(prefs, { off: ['pulse'], on: [], quiet: false, quietStart: 23, quietEnd: 8 });
+
+  const night = { quiet: true, quietStart: 23, quietEnd: 8 };
+  assert.equal(h.isQuietHour(23, night), true);
+  assert.equal(h.isQuietHour(3, night), true);
+  assert.equal(h.isQuietHour(8, night), false);
+  assert.equal(h.isQuietHour(12, night), false);
+  assert.equal(h.isQuietHour(14, { quiet: true, quietStart: 13, quietEnd: 15 }), true);
+  assert.equal(h.isQuietHour(3, { ...night, quiet: false }), false);
+
+  const noon = Date.UTC(2026, 10, 16, 12, 0);
+  const c = { notifPrefs: { a: { off: ['pulse'] } } };
+  assert.equal(h.shouldNotify(c, 'a', 'thinking_of_you', noon), false);
+  assert.equal(h.shouldNotify(c, 'a', 'memory', noon), true);
+  assert.equal(h.shouldNotify(c, 'a', 'mode', noon), true); // kapatılamayan tür
+  assert.equal(h.shouldNotify(c, 'a', 'memory', Date.UTC(2026, 10, 16, 2, 0)), false); // sessiz saat
+  assert.equal(h.shouldNotify(c, 'a', 'celebration', noon), true);
+});
+
+test('timed events are reminded once, one hour before, in the member wall clock', () => {
+  assert.equal(h.isTimedEvent({ date: '2026-11-20T14:30:00.000' }), true);
+  assert.equal(h.isTimedEvent({ date: '2026-11-20T00:00:00.000' }), false);
+  assert.equal(h.isTimedEvent({ date: '2026-11-20T14:30:00.000', isAllDay: true }), false);
+  assert.equal(h.isTimedEvent({}), false);
+
+  const ev = '2026-11-20T15:00:00.000';
+  assert.equal(h.eventReminderDue(ev, { day: '2026-11-20', hour: 14, minute: 0 }), true);
+  assert.equal(h.eventReminderDue(ev, { day: '2026-11-20', hour: 13, minute: 45 }), false);
+  assert.equal(h.eventReminderDue(ev, { day: '2026-11-20', hour: 14, minute: 15 }), false);
+  // 15 dakikalık her çalışmada yalnızca biri yakalar.
+  const runs = [0, 15, 30, 45].map((m) => h.eventReminderDue('2026-11-20T15:10:00.000', { day: '2026-11-20', hour: 14, minute: m }));
+  assert.deepEqual(runs, [false, true, false, false]);
+  // Gece yarısını aşan plan.
+  assert.equal(h.eventReminderDue('2026-11-21T00:30:00.000', { day: '2026-11-20', hour: 23, minute: 30 }), true);
+  assert.equal(h.eventTimeText(ev), '15:00');
+
+  const range = h.eventQueryRange(Date.UTC(2026, 10, 20, 12, 0));
+  assert.deepEqual(range, { from: '2026-11-19T21:00', to: '2026-11-21T04:00' });
+  assert.match(h.message('tr', 'eventSoon', 'Sinema', '15:00').title, /^1 saat sonra: Sinema/);
+  assert.equal(h.message('en', 'eventSoon', 'Cinema', '15:00').body, 'At 15:00');
+});
+
+test('birthday reminders: a week, a day and on the day, also across new year and Feb 29', () => {
+  assert.equal(h.birthdayReminderFor('1998-06-10', '2026-06-03'), 'week');
+  assert.equal(h.birthdayReminderFor('1998-06-10', '2026-06-09'), 'tomorrow');
+  assert.equal(h.birthdayReminderFor('1998-06-10', '2026-06-10'), 'today');
+  assert.equal(h.birthdayReminderFor('1998-06-10', '2026-06-05'), null);
+  assert.equal(h.birthdayReminderFor('1998-01-03', '2026-12-27'), 'week');
+  assert.equal(h.birthdayReminderFor('2000-02-29', '2027-02-28'), 'today');
+  assert.equal(h.birthdayReminderFor('2000-02-29', '2028-02-29'), 'today');
+  assert.equal(h.birthdayReminderFor(undefined, '2026-06-10'), null);
+  assert.match(h.message('tr', 'partnerBirthdayWeek').title, /1 hafta/);
+  assert.match(h.message('en', 'birthdayOwn').title, /Happy birthday/);
+});
+
+test('mode change is reported only when a member changed it', () => {
+  const base = { memberIds: ['a', 'b'], mode: 'long_distance' };
+  assert.equal(h.modeChangedBy(base, { ...base, mode: 'co_living', modeUpdatedBy: 'a' }), 'a');
+  assert.equal(h.modeChangedBy(base, { ...base, modeUpdatedBy: 'a' }), null);
+  assert.equal(h.modeChangedBy(base, { ...base, mode: 'co_living', modeUpdatedBy: 'x' }), null);
+  assert.equal(h.modeChangedBy(null, { ...base, mode: 'co_living', modeUpdatedBy: 'a' }), null);
+  assert.match(h.message('tr', 'modeChanged', 'co_living').body, /Birlikte Yaşıyoruz/);
+});
+
+test('ready-made signals pick their own message, unknown kinds fall back to the heart', () => {
+  assert.equal(h.pulseMessageKey({ kind: 'morning' }), 'pulseMorning');
+  assert.equal(h.pulseMessageKey({ kind: 'hug' }), 'pulseHug');
+  assert.equal(h.pulseMessageKey({}), 'thinking');
+  assert.equal(h.pulseMessageKey({ kind: 'evil' }), 'thinking');
+  assert.match(h.message('tr', 'pulseNight').title, /Sevgilinden/);
+});
+
+test('nudges are pushed once per member and UTC day', () => {
+  const now = Date.UTC(2026, 10, 27, 12);
+  const base = { memberIds: ['a', 'b'] };
+  const n = (day, kind = 'daily') => ({ day, kind, iso: 'x' });
+  assert.deepEqual(h.newNudges(base, { ...base, nudges: { a: n('2026-11-27') } }, now), [
+    { uid: 'a', kind: 'daily', messageKey: 'nudgeDaily' },
+  ]);
+  // Same day again (another kind too): no second push.
+  assert.deepEqual(
+    h.newNudges({ ...base, nudges: { a: n('2026-11-27') } }, { ...base, nudges: { a: n('2026-11-27', 'quiz') } }, now),
+    [],
+  );
+  // Yesterday's nudge stays, a new day is allowed.
+  assert.equal(h.newNudges({ ...base, nudges: { a: n('2026-11-26') } }, { ...base, nudges: { a: n('2026-11-27', 'quiz') } }, now).length, 1);
+  // Not today, unknown kind or non-member: ignored.
+  assert.deepEqual(h.newNudges(base, { ...base, nudges: { a: n('2026-11-28') } }, now), []);
+  assert.deepEqual(h.newNudges(base, { ...base, nudges: { a: n('2026-11-27', 'spam') } }, now), []);
+  assert.deepEqual(h.newNudges(base, { ...base, nudges: { z: n('2026-11-27') } }, now), []);
+  assert.equal(h.shouldNotify({ notifPrefs: { b: { off: ['dailyQuestion'] } } }, 'b', 'nudge', now), false);
+});
+
+test('reactions: new emoji or comment is reported, removal and read receipts are not', () => {
+  assert.deepEqual(h.reactionTarget('memory_abc'), { target: 'memory', id: 'abc' });
+  assert.deepEqual(h.reactionTarget('answer_dq1@2026-11-27'), { target: 'answer', id: 'dq1@2026-11-27' });
+  assert.equal(h.reactionTarget('other_abc'), null);
+
+  assert.deepEqual(h.reactionChanges(null, { a: { emoji: '❤️', comment: null } }), [{ uid: 'a', emoji: '❤️', comment: null }]);
+  assert.deepEqual(h.reactionChanges({ a: { emoji: '❤️' } }, { a: { emoji: '❤️', comment: ' Çok güzel ' } }), [
+    { uid: 'a', emoji: null, comment: 'Çok güzel' },
+  ]);
+  assert.deepEqual(h.reactionChanges({ a: { emoji: '❤️' } }, { a: { emoji: null } }), []);
+  assert.deepEqual(h.reactionChanges({ a: { emoji: '❤️' } }, { a: { emoji: '❤️' }, seen_b: 'x' }), []);
+  assert.deepEqual(h.reactionChanges(null, { a: { emoji: '💩' } }), []);
+  assert.equal(h.reactionChanges(null, { a: { comment: 'x'.repeat(300) } })[0].comment.length, 140);
+
+  assert.equal(h.message('tr', 'reaction', 'note', '🔥').title, 'Sevgilin notuna 🔥 bıraktı');
+  assert.equal(h.message('en', 'reactionComment', 'answer', 'aw').body, 'aw');
+  assert.equal(h.shouldNotify({ notifPrefs: { b: { off: ['memories'] } } }, 'b', 'reaction_memory', Date.UTC(2026, 0, 1, 12)), false);
+});
+
+test('completed tasks / bought items: opt-in, reported only on the false → true change', () => {
+  assert.equal(h.completedBy('tasks', { isCompleted: false }, { isCompleted: true, completedBy: 'a' }), 'a');
+  assert.equal(h.completedBy('tasks', { isCompleted: true }, { isCompleted: true, completedBy: 'a' }), null);
+  assert.equal(h.completedBy('shopping', { isBought: false }, { isBought: true, completedBy: 'b' }), 'b');
+  assert.equal(h.completedBy('shopping', { isBought: false }, { isBought: true }), null);
+  assert.equal(h.completedBy('events', {}, { isCompleted: true, completedBy: 'a' }), null);
+
+  const noon = Date.UTC(2026, 0, 1, 12);
+  assert.equal(h.shouldNotify({}, 'a', 'task_done', noon), false); // varsayılan kapalı
+  assert.equal(h.shouldNotify({ notifPrefs: { a: { on: ['completed'] } } }, 'a', 'shopping_done', noon), true);
+  assert.match(h.message('tr', 'shoppingBought', 'Süt').title, /Süt/);
+});
+
+test('time capsules: locked text is sealed, opened only when due', () => {
+  const now = 1_000_000;
+  const locked = { content: 'Seni seviyorum', authorId: 'a', unlockAtMs: now + 1 };
+  assert.deepEqual(h.sealingFor(locked, now), {
+    sealed: { content: 'Seni seviyorum', authorId: 'a', unlockAtMs: now + 1 },
+    note: { content: '', sealed: true },
+  });
+  assert.equal(h.sealingFor({ ...locked, content: '' }, now), null); // zaten mühürlü
+  assert.equal(h.sealingFor({ ...locked, unlockAtMs: now }, now), null); // açık
+  assert.equal(h.sealingFor({ content: 'not', authorId: 'a' }, now), null); // kapsül değil
+
+  assert.equal(h.unsealingFor({ content: 'x', unlockAtMs: now + 1 }, now), null);
+  assert.deepEqual(h.unsealingFor({ content: 'x', unlockAtMs: now }, now), { content: 'x', sealed: false });
 });
