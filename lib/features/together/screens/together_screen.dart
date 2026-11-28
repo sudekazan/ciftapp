@@ -16,8 +16,14 @@ class TogetherScreen extends StatelessWidget {
   const TogetherScreen({super.key});
 
   /// Platform values are stored as entered; only "Sinema" needs translating.
+  /// An empty platform means none was chosen (the field is optional).
   static String _platformLabel(AppLocalizations l10n, String platform) =>
       platform == 'Sinema' ? l10n.text('platform_cinema') : platform;
+
+  static String _watchSubtitle(AppLocalizations l10n, WatchlistItem item) {
+    final addedBy = l10n.textf('added_by', {'name': item.addedBy});
+    return item.platform.isEmpty ? addedBy : '${_platformLabel(l10n, item.platform)} • $addedBy';
+  }
 
   static const _platforms = ['Netflix', 'Prime Video', 'BluTV', 'MUBI', 'Sinema'];
 
@@ -27,7 +33,7 @@ class TogetherScreen extends StatelessWidget {
     final titleController = TextEditingController(text: editing?.title ?? '');
     final noteController = TextEditingController(text: editing?.note ?? '');
     String type = editing?.type == 'series' ? 'series' : 'movie';
-    String platform = _platforms.contains(editing?.platform) ? editing!.platform : 'Netflix';
+    String platform = _platforms.contains(editing?.platform) ? editing!.platform : '';
 
     showDialog(
       context: context,
@@ -40,6 +46,7 @@ class TogetherScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
+                    textCapitalization: TextCapitalization.sentences,
                     controller: titleController,
                     decoration: InputDecoration(labelText: l10n.text('watch_title_label')),
                   ),
@@ -65,6 +72,7 @@ class TogetherScreen extends StatelessWidget {
                           initialValue: platform,
                           decoration: InputDecoration(labelText: l10n.text('watch_platform_label')),
                           items: [
+                            DropdownMenuItem(value: '', child: Text(l10n.text('platform_none'))),
                             DropdownMenuItem(value: 'Netflix', child: Text('Netflix')),
                             DropdownMenuItem(value: 'Prime Video', child: Text('Prime')),
                             DropdownMenuItem(value: 'BluTV', child: Text('BluTV')),
@@ -423,7 +431,7 @@ class TogetherScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${_platformLabel(l10n, item.platform)} • ${l10n.textf('added_by', {'name': item.addedBy})}',
+                        _watchSubtitle(l10n, item),
                         style: const TextStyle(fontSize: 12),
                       ),
                       if (togetherProvider.myRating(item) > 0 || togetherProvider.partnerRating(item) > 0)

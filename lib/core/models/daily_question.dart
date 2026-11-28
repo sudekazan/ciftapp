@@ -52,7 +52,7 @@ class WatchlistItem {
   final String id;
   final String title;
   final String type; // 'movie', 'series'
-  final String platform; // 'Netflix', 'Cinema', 'Prime', 'Disney+'
+  final String platform; // 'Netflix', 'Sinema', ... or '' when not set
   final bool isWatched;
 
   /// Legacy single rating (older builds); [ratings] is used now.
@@ -69,7 +69,7 @@ class WatchlistItem {
     required this.id,
     required this.title,
     this.type = 'movie',
-    this.platform = 'Netflix',
+    this.platform = '',
     this.isWatched = false,
     this.rating = 0.0,
     this.ratings = const {},

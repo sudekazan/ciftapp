@@ -188,7 +188,7 @@ extension WatchlistItemJson on WatchlistItem {
         id: j['id'] as String,
         title: j['title'] as String,
         type: (j['type'] as String?) ?? 'movie',
-        platform: (j['platform'] as String?) ?? 'Netflix',
+        platform: (j['platform'] as String?) ?? '',
         isWatched: (j['isWatched'] as bool?) ?? false,
         rating: (j['rating'] as num?)?.toDouble() ?? 0.0,
         ratings: {

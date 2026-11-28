@@ -146,10 +146,7 @@ class HomeScreen extends StatelessWidget {
             ],
 
             // 3. Daily Question Preview (Common to both modes)
-            DailyQuestionPreviewCard(
-              onOpenTogether: () =>
-                  onTabChangeRequested?.call(3), // Together tab
-            ),
+            const DailyQuestionPreviewCard(),
           ],
         ),
       ),

@@ -6,10 +6,13 @@ import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/together_provider.dart';
 import '../../../core/widgets/streak_chip.dart';
 import '../../auth/widgets/invite_partner_sheet.dart';
+import '../../together/screens/daily_question_detail_screen.dart';
 
 class DailyQuestionPreviewCard extends StatelessWidget {
-  final VoidCallback onOpenTogether;
-  const DailyQuestionPreviewCard({super.key, required this.onOpenTogether});
+  const DailyQuestionPreviewCard({super.key});
+
+  static void _openQuestion(BuildContext context) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DailyQuestionDetailScreen()));
 
   @override
   Widget build(BuildContext context) {
@@ -119,29 +122,33 @@ class DailyQuestionPreviewCard extends StatelessWidget {
               ),
             )
           else if (question.isRevealed)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : AppColors.background,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.favorite_rounded, color: AppColors.primary, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.text('dq_preview_both_answered'),
-                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
+            InkWell(
+              onTap: () => _openQuestion(context),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.darkSurface : AppColors.background,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.favorite_rounded, color: AppColors.primary, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.text('dq_preview_both_answered'),
+                        style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
+                      ),
                     ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: AppColors.textSecondaryOf(context)),
-                ],
+                    Icon(Icons.chevron_right_rounded, color: AppColors.textSecondaryOf(context)),
+                  ],
+                ),
               ),
             )
           else
             ElevatedButton.icon(
-              onPressed: onOpenTogether,
+              onPressed: () => _openQuestion(context),
               icon: const Icon(Icons.edit_note_rounded, size: 20),
               label: Text(l10n.text('answer_btn')),
               style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(46)),

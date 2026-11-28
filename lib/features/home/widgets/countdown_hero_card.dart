@@ -92,6 +92,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextField(
+                  textCapitalization: TextCapitalization.words,
                   controller: locController,
                   decoration: InputDecoration(
                     labelText: _t.text('reunion_place_label'),

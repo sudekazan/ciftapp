@@ -133,6 +133,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
+                    textCapitalization: TextCapitalization.sentences,
                     controller: titleController,
                     decoration: InputDecoration(
                       labelText: _t.text('dream_title_label'),
@@ -159,6 +160,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   ),
                   const SizedBox(height: 14),
                   TextField(
+                    textCapitalization: TextCapitalization.sentences,
                     controller: targetDateController,
                     decoration: InputDecoration(
                       labelText: _t.text('dream_target_label'),
@@ -252,6 +254,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
+                    textCapitalization: TextCapitalization.sentences,
                     controller: titleController,
                     decoration: InputDecoration(
                       labelText: _t.text('note_title_label'),
@@ -260,6 +263,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    textCapitalization: TextCapitalization.sentences,
                     controller: contentController,
                     maxLines: 4,
                     decoration: InputDecoration(

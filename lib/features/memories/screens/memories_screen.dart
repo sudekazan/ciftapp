@@ -71,6 +71,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
+                  textCapitalization: TextCapitalization.sentences,
                   controller: titleTrController,
                   decoration: InputDecoration(labelText: _t.text('countdown_title_label')),
                 ),

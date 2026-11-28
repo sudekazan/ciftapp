@@ -30,6 +30,16 @@ gizli anahtarlar, App Check, Apple/Google girişi) için `README.md` > "Yayın �
 - [ ] İçerik derecelendirmesi anketi dolduruldu
 - [ ] Release imza anahtarının SHA-1/SHA-256 değerleri Firebase'e eklendi (Google girişi ve App Check için)
 
+## Firebase Remote Config (güncelleme uyarısı)
+- [ ] `latest_version_ios`, `latest_version_android`, `min_version_ios`, `min_version_android` anahtarları
+      metin (string) olarak oluşturuldu. Boş değer = uyarı yok.
+- [ ] **Her yayından sonra**, sürüm mağazada herkese açılınca: o platformun `latest_version_*` değerini yeni sürüm
+      numarasına (ör. `pubspec.yaml`'daki `1.0.2`, `+` sonrası yazılmaz) çevir ve yayınla. Eski sürümdekiler
+      "Sonra" denebilen bir uyarı görür.
+- [ ] Yalnızca eski sürüm artık çalışmamalıysa (ör. veri yapısı değişti): `min_version_*` değerini o sürüme çek.
+      Bu sürümün altındakiler güncellemeden devam edemez.
+- Değer mağazada sürüm yayında olmadan değiştirilmez; yoksa kullanıcı mağazada güncelleme bulamaz.
+
 ## Beyan tablosu (App Privacy / Data safety)
 
 | Veri | Toplanıyor | Kullanıcıyla ilişkili | Amaç | Paylaşım (3. taraf) |

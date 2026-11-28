@@ -3,7 +3,10 @@ import 'package:ciftapp/core/providers/app_state_provider.dart';
 import 'package:ciftapp/core/providers/plans_provider.dart';
 import 'package:ciftapp/core/providers/reactions_provider.dart';
 import 'package:ciftapp/core/providers/together_provider.dart';
+import 'package:ciftapp/core/widgets/reaction_bar.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes/fake_couple_data_store.dart';
@@ -146,6 +149,31 @@ void main() {
       backend.remoteUpdate('cpl_p', {'nudges': {'me': {'day': '2000-01-01', 'kind': 'daily'}}});
       await settle();
       expect(state.canNudgeToday, isFalse, reason: 'an older day never re-enables today');
+    });
+
+    testWidgets('reaction emojis sit side by side in one row', (tester) async {
+      final state = AppStateProvider(sync: backend);
+      await tester.runAsync(() async {
+        await settle();
+        await state.pairWithCode('CFT-ABCDEF');
+        await settle();
+      });
+      final reactions = ReactionsProvider(store: FakeCoupleDataStore(cloud, uid: 'me'));
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppStateProvider>.value(value: state),
+          ChangeNotifierProvider<ReactionsProvider?>.value(value: reactions),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: ReactionBar(target: ReactionTarget.answer, id: 'q1')),
+        ),
+      ));
+
+      final first = tester.getRect(find.byKey(const Key('reaction_${'❤️'}')));
+      final second = tester.getRect(find.byKey(const Key('reaction_${'😂'}')));
+      expect(second.top, first.top);
+      expect(second.left, greaterThan(first.right));
+      expect(first.width, lessThan(100));
     });
 
     test('ready-made signals share the daily limit and carry their kind; partner count is shown', () async {

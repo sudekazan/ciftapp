@@ -27,7 +27,12 @@ class Limits {
         'premium_question_archive_days': premiumQuestionArchiveDays,
       };
 
-  static Future<void> loadRemote() async {
+  static Future<void>? _loading;
+
+  /// Fetches once per app run; later callers wait for the same fetch.
+  static Future<void> loadRemote() => _loading ??= _loadRemote();
+
+  static Future<void> _loadRemote() async {
     if (Firebase.apps.isEmpty) return;
     try {
       final rc = FirebaseRemoteConfig.instance;

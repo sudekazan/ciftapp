@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../constants/app_colors.dart';
@@ -36,6 +38,8 @@ class ReactionBar extends StatelessWidget {
     final mine = reactions.mine(target, id);
     final partner = reactions.partners(target, id);
     final partnerName = Provider.of<AppStateProvider>(context).currentUser.partnerName ?? l10n.text('partner_fallback');
+    // At least a 44 pt touch target; grows with large text so the emoji fits.
+    final emojiSize = max(44.0, MediaQuery.textScalerOf(context).scale(20) + 20);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,7 +71,10 @@ class ReactionBar extends StatelessWidget {
                   customBorder: const CircleBorder(),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
-                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    // Fixed square: with only a min size plus alignment the
+                    // circle stretched to the full row and the emojis stacked.
+                    width: emojiSize,
+                    height: emojiSize,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,

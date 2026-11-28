@@ -35,6 +35,7 @@ class ProfileSettingsScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: Text(l10n.text('profile_edit_name')),
         content: TextField(
+          textCapitalization: TextCapitalization.words,
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(

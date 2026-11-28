@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_links.dart';
 import '../core/localization/app_localizations.dart';
 import '../core/premium/premium_gate.dart';
 import '../core/providers/app_state_provider.dart';
 import '../core/providers/memories_provider.dart';
 import '../core/services/account_service.dart';
 import '../core/services/deep_link_service.dart';
+import '../core/services/review_service.dart';
+import '../core/services/update_service.dart';
 import 'auth/screens/pairing_screen.dart';
 import '../core/services/connection_status.dart';
 import '../core/services/notification_service.dart';
@@ -37,6 +40,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
   bool _firstFrameDone = false;
   bool _pairingPromptsStarted = false;
   bool _soloPromptChecked = false;
+
+  /// Other prompts wait until the update check of this launch is over.
+  bool _updateCheckDone = false;
+  bool _updatePromptShown = false;
 
   static const _celebratedAtKey = 'ciftapp_paired_celebrated_at';
   static const _soloBackupMemories = 3;
@@ -70,7 +77,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     DeepLinkService.instance.pendingInviteCode.addListener(_handleInviteLink);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _firstFrameDone = true;
-      _maybeStartPairingPrompts();
+      _runLaunchPrompts();
       _handleInviteLink();
     });
   }
@@ -169,13 +176,63 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     if (_firstFrameDone) WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartPairingPrompts());
   }
 
+  /// Each launch: update check first, then the pairing prompts, then (now
+  /// and then) the store rating, so no two of them overlap.
+  Future<void> _runLaunchPrompts() async {
+    await _maybeShowUpdatePrompt();
+    _updateCheckDone = true;
+    if (!mounted) return;
+    await _maybeStartPairingPrompts();
+    if (!mounted || _updatePromptShown) return;
+    final memories = Provider.of<MemoriesProvider>(context, listen: false).memories.length;
+    await ReviewService.maybeRequestOnLaunch(memories);
+  }
+
+  Future<void> _maybeShowUpdatePrompt() async {
+    final status = await UpdateService.check();
+    if (status == UpdateStatus.none || !mounted) return;
+    _updatePromptShown = true;
+    final required = status == UpdateStatus.required;
+    final l10n = AppLocalizations.of(context);
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: !required,
+      builder: (ctx) => PopScope(
+        canPop: !required,
+        child: AlertDialog(
+          icon: const Icon(Icons.system_update_rounded, color: AppColors.primary, size: 36),
+          title: Text(l10n.text('update_title'), textAlign: TextAlign.center),
+          content: Text(
+            l10n.text(required ? 'update_required_body' : 'update_body'),
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            if (!required)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l10n.text('update_later')),
+              ),
+            ElevatedButton(
+              onPressed: () {
+                // A required update keeps the dialog open behind the store.
+                if (!required) Navigator.pop(ctx);
+                AppLinks.open(context, UpdateService.storeUrl);
+              },
+              child: Text(l10n.text('update_now')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Nothing is prompted before pairing: the paywall sells "one membership,
   /// two people" and notifications are about the partner. Once paired, a
   /// dismissible paywall is shown once, then the notification prompt, then
   /// (if the account is still anonymous) the account-backup prompt,
   /// sequenced so none of them ever overlap.
   Future<void> _maybeStartPairingPrompts() async {
-    if (!mounted || _pairingPromptsStarted) return;
+    if (!mounted || !_updateCheckDone || _pairingPromptsStarted) return;
     if (!Provider.of<AppStateProvider>(context, listen: false).currentUser.isPaired) {
       await _maybeSuggestSoloBackup();
       return;

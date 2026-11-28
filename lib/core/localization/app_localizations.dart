@@ -71,11 +71,11 @@ class AppLocalizations {
       'add_to_watchlist': 'İzleme Listesine Ekle',
 
       // Memories
-      'memories_title': 'Anılar ve Sayaçlar',
+      'memories_title': 'Anılar ve Özel Günler',
       'tab_memory_book': 'Anı Defteri',
-      'tab_countdowns': 'Sayaçlar',
+      'tab_countdowns': 'Özel Günler',
       'add_memory': 'Yeni Anı Ekle',
-      'add_countdown': 'Yeni Sayaç Ekle',
+      'add_countdown': 'Yeni Özel Gün Ekle',
       'memory_photo': 'Fotoğraf Ekle',
       'memory_note': 'Birlikte neler hissettiniz? Bu güne dair unutmamanız gereken küçük ayrıntılar...',
 
@@ -348,7 +348,7 @@ class AppLocalizations {
       'countdown_title_label': 'Özel Gün Başlığı (Örn: Doğum Günü)',
       'add': 'Ekle',
       'add_memory_short': 'Anı Ekle',
-      'add_countdown_short': 'Sayaç Ekle',
+      'add_countdown_short': 'Özel Gün Ekle',
       'memories_search_hint': 'Anılarda veya etiketlerde ara...',
       'favorites': 'Favoriler',
       'memories_no_favorites': 'Henüz favori anı eklemediniz ❤️',
@@ -427,6 +427,7 @@ class AppLocalizations {
       'watch_type_movie': 'Film 🎬',
       'watch_type_series': 'Dizi 📺',
       'platform_cinema': 'Sinema',
+      'platform_none': 'Belirtilmedi',
       'dq_status_revealed': 'Cevaplandı ✨',
       'dq_status_waiting': 'Bekleniyor',
       'dq_details': 'Detaylar ve Cevaplar',
@@ -551,6 +552,13 @@ class AppLocalizations {
       'paired_celebrate_title': 'Eşleştiniz! 🎉',
       'paired_celebrate_body': '{name} ile ortak alanınız hazır. Anılarınız, planlarınız ve notlarınız artık ikinizde de görünecek.',
       'paired_celebrate_btn': 'Başlayalım',
+
+      // App update
+      'update_title': 'Yeni sürüm hazır',
+      'update_body': 'Yanyana\'nın yeni sürümünde iyileştirmeler ve düzeltmeler var. Şimdi güncellemek ister misin?',
+      'update_required_body': 'Devam etmek için Yanyana\'yı güncellemen gerekiyor. Bu sürüm artık desteklenmiyor.',
+      'update_now': 'Güncelle',
+      'update_later': 'Sonra',
       'note_delete_title': 'Not silinsin mi?',
       'note_delete_body': 'Not ikiniz için de silinir.',
       'event_add_time': 'Saat ekle (isteğe bağlı)',
@@ -760,11 +768,11 @@ class AppLocalizations {
       'add_to_watchlist': 'Add to Watchlist',
 
       // Memories
-      'memories_title': 'Memories & Timers',
+      'memories_title': 'Memories & Special Days',
       'tab_memory_book': 'Memory Book',
-      'tab_countdowns': 'Countdowns',
+      'tab_countdowns': 'Special Days',
       'add_memory': 'Add Memory',
-      'add_countdown': 'Add Countdown',
+      'add_countdown': 'Add a Special Day',
       'memory_photo': 'Add Photo',
       'memory_note': 'How did you feel together? The little details you never want to forget...',
 
@@ -1037,7 +1045,7 @@ class AppLocalizations {
       'countdown_title_label': 'Special Day Title (e.g. Birthday)',
       'add': 'Add',
       'add_memory_short': 'Add Memory',
-      'add_countdown_short': 'Add Countdown',
+      'add_countdown_short': 'Add a Special Day',
       'memories_search_hint': 'Search memories or tags...',
       'favorites': 'Favorites',
       'memories_no_favorites': 'No favorite memories yet ❤️',
@@ -1116,6 +1124,7 @@ class AppLocalizations {
       'watch_type_movie': 'Movie 🎬',
       'watch_type_series': 'Series 📺',
       'platform_cinema': 'Cinema',
+      'platform_none': 'Not set',
       'dq_status_revealed': 'Answered ✨',
       'dq_status_waiting': 'Waiting',
       'dq_details': 'Details & Answers',
@@ -1240,6 +1249,13 @@ class AppLocalizations {
       'paired_celebrate_title': 'You\'re connected! 🎉',
       'paired_celebrate_body': 'Your shared space with {name} is ready. Your memories, plans and notes now show up for both of you.',
       'paired_celebrate_btn': 'Let\'s start',
+
+      // App update
+      'update_title': 'A new version is ready',
+      'update_body': 'The new version of Yanyana brings improvements and fixes. Would you like to update now?',
+      'update_required_body': 'Please update Yanyana to keep using it. This version is no longer supported.',
+      'update_now': 'Update',
+      'update_later': 'Later',
       'note_delete_title': 'Delete this note?',
       'note_delete_body': 'The note is deleted for both of you.',
       'event_add_time': 'Add a time (optional)',

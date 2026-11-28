@@ -48,3 +48,5 @@ cd security-tests && npm test   # emülatör, JDK 21+
 - 2026-11-27: Çevrimdışı bandı paketsiz, Firestore bilgisiyle çalışır.
 - 2026-11-27: Zaman kapsülü metni açılana kadar sunucuda (`sealed`) tutulur.
 - 2026-11-27: Anı sayısı ve aylık kapsül limiti yalnızca uygulamada kontrol edilir; anı başına foto sınırı kurallarda da var.
+- 2026-11-28: Her açılışta güncelleme kontrolü; sürümler Remote Config'te (`latest_version_ios/android` "Sonra" denebilir, `min_version_ios/android` zorunlu). Yayından sonra elle güncellenir.
+- 2026-11-28: Puan isteği ilk kez 3. anıdan sonra, sonra açılışta en az 7 gün arayla; puan verildiğini sistem söylemediği için mağaza kotaları durdurur.

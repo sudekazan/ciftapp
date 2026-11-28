@@ -501,7 +501,7 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
   }
 
   void addWatchlistItem(String title,
-      {String type = 'movie', String platform = 'Netflix', String? note, required String addedBy}) {
+      {String type = 'movie', String platform = '', String? note, required String addedBy}) {
     _watchlist.put(WatchlistItem(
       id: const Uuid().v4(),
       title: title,

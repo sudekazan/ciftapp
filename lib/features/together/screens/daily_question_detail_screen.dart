@@ -217,6 +217,7 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
+          textCapitalization: TextCapitalization.sentences,
           controller: _answerController,
           maxLines: 3,
           decoration: InputDecoration(

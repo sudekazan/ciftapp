@@ -62,11 +62,13 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
+                    textCapitalization: TextCapitalization.sentences,
                     controller: titleController,
                     decoration: InputDecoration(labelText: _t.text('event_title_label')),
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    textCapitalization: TextCapitalization.sentences,
                     controller: descController,
                     decoration: InputDecoration(labelText: _t.text('event_desc_label')),
                   ),
@@ -154,6 +156,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
+                  textCapitalization: TextCapitalization.sentences,
                   controller: titleController,
                   decoration: InputDecoration(labelText: _t.text('task_title_label')),
                 ),
@@ -234,6 +237,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
+                  textCapitalization: TextCapitalization.sentences,
                   controller: nameController,
                   decoration: InputDecoration(labelText: _t.text('shopping_name_label')),
                 ),

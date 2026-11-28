@@ -424,6 +424,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
             Text(_t.text('memory_title_label'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _titleController,
               decoration: InputDecoration(
                 hintText: _t.text('memory_title_hint'),
@@ -486,6 +487,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
                       Text(_t.text('memory_location_label'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       TextField(
+                        textCapitalization: TextCapitalization.words,
                         controller: _locationController,
                         decoration: InputDecoration(
                           hintText: _t.text('memory_location_hint'),
@@ -541,6 +543,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
             Text(_t.text('memory_story_label'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _noteController,
               maxLines: 4,
               decoration: InputDecoration(
