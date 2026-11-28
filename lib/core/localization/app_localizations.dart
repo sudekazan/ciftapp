@@ -413,6 +413,13 @@ class AppLocalizations {
       'dq_partner_locked': 'Partnerinizin yanıtı kilitli 🔒',
       'dq_partner_not_answered': 'Partneriniz henüz cevap yazmadı.',
       'dq_archive_title': 'Geçmiş Günlerin Soruları',
+      'dq_archive_row': 'Geçmiş sorular',
+      'dq_archive_empty': 'Cevapladığınız sorular burada birikir.',
+      'dq_send': 'Cevabı gönder',
+      'dq_waiting_short': 'bekliyor',
+      'dq_partner_answered_hint': '{name} cevapladı. Sen de yaz, gör.',
+      'dq_waiting_partner': '{name} henüz cevaplamadı',
+      'dq_revealed': 'Cevaplar açıldı',
 
       // Birlikte, profil, ana sayfa
       'watch_title_label': 'Film / Dizi Adı',
@@ -1095,6 +1102,13 @@ class AppLocalizations {
       'dq_partner_locked': 'Your partner’s answer is locked 🔒',
       'dq_partner_not_answered': 'Your partner has not answered yet.',
       'dq_archive_title': 'Previous Questions',
+      'dq_archive_row': 'Previous questions',
+      'dq_archive_empty': 'Questions you answer collect here.',
+      'dq_send': 'Send answer',
+      'dq_waiting_short': 'waiting',
+      'dq_partner_answered_hint': '{name} answered. Write yours to see it.',
+      'dq_waiting_partner': '{name} hasn’t answered yet',
+      'dq_revealed': 'Answers revealed',
 
       // Birlikte, profil, ana sayfa
       'watch_title_label': 'Movie / Show Title',

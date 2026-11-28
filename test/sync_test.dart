@@ -1,3 +1,4 @@
+import 'package:ciftapp/core/content/question_catalog.dart';
 import 'package:ciftapp/core/providers/dreams_provider.dart';
 import 'package:ciftapp/core/providers/memories_provider.dart';
 import 'package:ciftapp/core/providers/plans_provider.dart';
@@ -207,6 +208,28 @@ void main() {
     await settle();
     expect(mine.todaysQuestion.isRevealed, isTrue);
     expect(mine.todaysQuestion.partnerAnswer, 'Sesin');
+  });
+
+  test('daily question written to the couple space wins over the local rotation', () async {
+    final now = DateTime.now().toUtc();
+    final today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final mine = TogetherProvider(store: FakeCoupleDataStore(cloud, uid: 'a'));
+    mine.bindCouple('cpl_1', 0);
+    await settle();
+    // The first phone writes today's question.
+    final picked = cloud.col('cpl_1', TogetherProvider.picksCollection)[today]?['qid'];
+    expect(picked, isNotNull);
+    expect(mine.todaysQuestion.id, '$picked@$today');
+
+    // A pick from another phone (another catalog) is followed.
+    final other = TogetherProvider(store: FakeCoupleDataStore(cloud, uid: 'b'));
+    final otherId = QuestionCatalog.daily.firstWhere((c) => c['id'] != picked)['id'];
+    cloud.col('cpl_1', TogetherProvider.picksCollection)[today] = {'qid': otherId};
+    cloud.emit('cpl_1', TogetherProvider.picksCollection);
+    other.bindCouple('cpl_1', 0);
+    await settle();
+    expect(other.todaysQuestion.id, '$otherId@$today');
+    expect(mine.todaysQuestion.id, '$otherId@$today');
   });
 
   test('watchlist from older versions is migrated', () async {

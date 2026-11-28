@@ -50,16 +50,12 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
     final togetherProvider = Provider.of<TogetherProvider>(context);
     final appState = Provider.of<AppStateProvider>(context);
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final question = togetherProvider.todaysQuestion;
-    final partnerName = appState.currentUser.partnerName ?? l10n.text('partner');
-
-    final isPremium = appState.currentUser.isPremium;
-    final archive = togetherProvider.archive(Limits.questionArchiveDays(premium: isPremium));
-    final hasLockedArchive = !isPremium &&
-        togetherProvider.archive(Limits.premiumQuestionArchiveDays).length > archive.length;
+    final user = appState.currentUser;
+    final partnerName = user.partnerName ?? l10n.text('partner');
+    final isPaired = user.isPaired;
 
     return Scaffold(
       appBar: AppBar(
@@ -70,7 +66,7 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Question Hero Banner
+            // Question card
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
@@ -117,202 +113,367 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
                 ],
               ),
             ),
-            if (togetherProvider.answerStreak > 0) ...[
-              const SizedBox(height: 14),
-              Center(child: StreakChip(days: togetherProvider.answerStreak)),
-            ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
 
-            // User Answer Section
-            Text(
-              l10n.text('your_answer'),
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            if (question.isMyAnswered && question.myAnswer != null)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkCardBg : Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        question.myAnswer!,
-                        style: const TextStyle(fontSize: 15, height: 1.4),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Column(
+            // Who answered
+            if (question.isRevealed)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  TextField(
-                    controller: _answerController,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      hintText: l10n.text('write_your_answer'),
-                      fillColor: isDark ? AppColors.darkSurface : AppColors.background,
+                  const Icon(Icons.favorite_rounded, color: AppColors.primary, size: 18),
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n.text('dq_revealed'),
+                    style: const TextStyle(color: AppColors.primaryDark, fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              )
+            else if (isPaired)
+              Row(
+                children: [
+                  Expanded(
+                    child: _AnswerStatus(
+                      initial: user.name,
+                      color: AppColors.primary,
+                      label: l10n.text('you'),
+                      answered: question.isMyAnswered,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: _submitAnswer,
-                    child: Text(l10n.text('save')),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _AnswerStatus(
+                      initial: partnerName,
+                      color: AppColors.secondary,
+                      label: partnerName,
+                      answered: question.isPartnerAnswered,
+                      alignEnd: true,
+                    ),
                   ),
                 ],
               ),
+            const SizedBox(height: 16),
 
-            const SizedBox(height: 28),
-
-            // Partner's Answer Section
-            Text(
-              l10n.textf('dq_partner_answer_title', {'name': partnerName}),
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            if (!appState.currentUser.isPaired)
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : AppColors.primarySoft,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  children: [
-                    const Icon(Icons.favorite_border_rounded, color: AppColors.primary, size: 32),
-                    const SizedBox(height: 10),
-                    Text(
-                      l10n.text('solo_dq_locked'),
-                      style: theme.textTheme.titleMedium?.copyWith(fontSize: 15),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () => InvitePartnerSheet.show(
-                        context,
-                        source: 'daily_question',
-                        message: l10n.text('solo_dq_sheet'),
-                      ),
-                      icon: const Icon(Icons.send_rounded, size: 16),
-                      label: Text(l10n.text('invite_btn')),
-                    ),
-                  ],
-                ),
-              )
-            else if (!question.isMyAnswered)
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : AppColors.divider.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Column(
-                  children: [
-                    Icon(Icons.lock_rounded, color: AppColors.textSecondaryOf(context), size: 32),
-                    const SizedBox(height: 10),
-                    Text(
-                      l10n.text('dq_partner_locked'),
-                      style: theme.textTheme.titleMedium?.copyWith(fontSize: 15),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.text('daily_question_locked'),
-                      style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              )
-            else
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkCardBg : Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.secondary.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.favorite_rounded, color: AppColors.secondary, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        question.partnerAnswer ?? l10n.text('dq_partner_not_answered'),
-                        style: const TextStyle(fontSize: 15, height: 1.4),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (appState.currentUser.isPaired && question.isMyAnswered && !question.isPartnerAnswered) ...[
-              const SizedBox(height: 12),
-              const NudgeButton(kind: 'daily'),
-            ],
+            // Answers as chat bubbles: partner left, me right.
             if (question.isRevealed) ...[
+              AnswerBubble(text: question.partnerAnswer ?? '', mine: false),
+              const SizedBox(height: 10),
+              AnswerBubble(text: question.myAnswer ?? '', mine: true),
               const SizedBox(height: 14),
               ReactionBar(target: ReactionTarget.answer, id: question.id),
+            ] else if (!isPaired) ...[
+              if (question.isMyAnswered) AnswerBubble(text: question.myAnswer ?? '', mine: true) else _answerField(l10n, isDark),
+              const SizedBox(height: 16),
+              _SoloInviteCard(isDark: isDark),
+            ] else if (question.isMyAnswered) ...[
+              AnswerBubble(text: question.myAnswer ?? '', mine: true),
+              const SizedBox(height: 10),
+              _LockedBubble(
+                icon: Icons.more_horiz_rounded,
+                text: l10n.textf('dq_waiting_partner', {'name': partnerName}),
+              ),
+              const SizedBox(height: 14),
+              const NudgeButton(kind: 'daily'),
+            ] else ...[
+              _LockedBubble(
+                icon: Icons.lock_rounded,
+                text: question.isPartnerAnswered
+                    ? l10n.textf('dq_partner_answered_hint', {'name': partnerName})
+                    : l10n.text('daily_question_locked'),
+              ),
+              const SizedBox(height: 14),
+              _answerField(l10n, isDark),
             ],
 
-            const SizedBox(height: 36),
+            if (togetherProvider.answerStreak > 0) ...[
+              const SizedBox(height: 18),
+              Center(child: StreakChip(days: togetherProvider.answerStreak)),
+            ],
+            const SizedBox(height: 28),
 
-            // Past Questions Archive
-            Text(
-              l10n.text('dq_archive_title'),
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            ...archive.map(
-              (pq) => Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ExpansionTile(
-                  title: Text(
-                    pq.getQuestion(appState.currentLanguage),
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    DateFormat('d MMMM yyyy', appState.currentLanguage).format(pq.date),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Divider(),
-                          Text('${l10n.text('you')}: ${pq.myAnswer ?? "-"}', style: const TextStyle(fontSize: 13)),
-                          const SizedBox(height: 6),
-                          Text('$partnerName: ${pq.partnerAnswer ?? "-"}', style: const TextStyle(fontSize: 13, color: AppColors.primary)),
-                        ],
-                      ),
-                    ),
-                  ],
+            // Previous questions open in their own screen.
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                key: const Key('dq_archive_row'),
+                leading: const Icon(Icons.history_rounded, color: AppColors.primary),
+                title: Text(
+                  l10n.text('dq_archive_row'),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: AppColors.textSecondaryOf(context)),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PastQuestionsScreen()),
                 ),
               ),
             ),
-            if (hasLockedArchive)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.lock_rounded, color: AppColors.accentGold),
-                  title: Text(
-                    l10n.textf('archive_locked', {'n': Limits.freeQuestionArchiveDays}),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  trailing: const Icon(Icons.workspace_premium_rounded, color: AppColors.accentGold),
-                  onTap: () => PremiumGate.openPaywall(context, PaywallSource.questionArchive),
-                ),
-              ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _answerField(AppLocalizations l10n, bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _answerController,
+          maxLines: 3,
+          decoration: InputDecoration(
+            hintText: l10n.text('write_your_answer'),
+            fillColor: isDark ? AppColors.darkSurface : AppColors.background,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: _submitAnswer,
+          child: Text(l10n.text('dq_send')),
+        ),
+      ],
+    );
+  }
+}
+
+/// "You ✓" / "Partner · waiting" with a small initial avatar.
+class _AnswerStatus extends StatelessWidget {
+  final String initial;
+  final Color color;
+  final String label;
+  final bool answered;
+  final bool alignEnd;
+
+  const _AnswerStatus({
+    required this.initial,
+    required this.color,
+    required this.label,
+    required this.answered,
+    this.alignEnd = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final letter = initial.trim().isEmpty ? '?' : initial.trim().characters.first.toUpperCase();
+    final secondary = AppColors.textSecondaryOf(context);
+    return Row(
+      mainAxisAlignment: alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 13,
+          backgroundColor: color,
+          child: Text(letter, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            answered ? label : '$label · ${l10n.text('dq_waiting_short')}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, color: secondary, fontWeight: FontWeight.w600),
+          ),
+        ),
+        if (answered) ...[
+          const SizedBox(width: 4),
+          const Icon(Icons.check_circle_rounded, color: AppColors.accentTeal, size: 16),
+        ],
+      ],
+    );
+  }
+}
+
+/// An answer drawn as a chat bubble: mine on the right, the partner's on the left.
+class AnswerBubble extends StatelessWidget {
+  final String text;
+  final bool mine;
+
+  const AnswerBubble({super.key, required this.text, required this.mine});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color bg;
+    if (isDark) {
+      bg = mine ? AppColors.primaryDark.withValues(alpha: 0.35) : AppColors.secondary.withValues(alpha: 0.3);
+    } else {
+      bg = mine ? AppColors.primarySoft : AppColors.secondarySoft;
+    }
+    const r = Radius.circular(18);
+    const tail = Radius.circular(4);
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.only(
+              topLeft: r,
+              topRight: r,
+              bottomLeft: mine ? r : tail,
+              bottomRight: mine ? tail : r,
+            ),
+          ),
+          child: Text(
+            text.isEmpty ? '-' : text,
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.4,
+              color: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Grey bubble on the partner's side for a hidden or missing answer.
+class _LockedBubble extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _LockedBubble({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondary = AppColors.textSecondaryOf(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurface : AppColors.divider,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomRight: Radius.circular(18),
+            bottomLeft: Radius.circular(4),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: secondary, size: 18),
+            const SizedBox(width: 8),
+            Flexible(child: Text(text, style: TextStyle(fontSize: 14, color: secondary, height: 1.35))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SoloInviteCard extends StatelessWidget {
+  final bool isDark;
+
+  const _SoloInviteCard({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.favorite_border_rounded, color: AppColors.primary, size: 32),
+          const SizedBox(height: 10),
+          Text(
+            l10n.text('solo_dq_locked'),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => InvitePartnerSheet.show(
+              context,
+              source: 'daily_question',
+              message: l10n.text('solo_dq_sheet'),
+            ),
+            icon: const Icon(Icons.send_rounded, size: 16),
+            label: Text(l10n.text('invite_btn')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Answered questions of earlier days, opened from the daily question screen.
+class PastQuestionsScreen extends StatelessWidget {
+  const PastQuestionsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final togetherProvider = Provider.of<TogetherProvider>(context);
+    final appState = Provider.of<AppStateProvider>(context);
+    final l10n = AppLocalizations.of(context);
+    final lang = appState.currentLanguage;
+    final isPremium = appState.currentUser.isPremium;
+    final archive = togetherProvider.archive(Limits.questionArchiveDays(premium: isPremium));
+    final hasLockedArchive = !isPremium &&
+        togetherProvider.archive(Limits.premiumQuestionArchiveDays).length > archive.length;
+    final secondary = AppColors.textSecondaryOf(context);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.text('dq_archive_title'))),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (archive.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48),
+              child: Column(
+                children: [
+                  Icon(Icons.history_rounded, color: secondary, size: 40),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.text('dq_archive_empty'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, color: secondary),
+                  ),
+                ],
+              ),
+            ),
+          for (final pq in archive)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ExpansionTile(
+                shape: const Border(),
+                title: Text(
+                  pq.getQuestion(lang),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  DateFormat('d MMMM yyyy', lang).format(pq.date),
+                  style: TextStyle(fontSize: 12, color: secondary),
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  AnswerBubble(text: pq.partnerAnswer ?? '', mine: false),
+                  const SizedBox(height: 8),
+                  AnswerBubble(text: pq.myAnswer ?? '', mine: true),
+                ],
+              ),
+            ),
+          if (hasLockedArchive)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.lock_rounded, color: AppColors.accentGold),
+                title: Text(
+                  l10n.textf('archive_locked', {'n': Limits.freeQuestionArchiveDays}),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                trailing: const Icon(Icons.workspace_premium_rounded, color: AppColors.accentGold),
+                onTap: () => PremiumGate.openPaywall(context, PaywallSource.questionArchive),
+              ),
+            ),
+        ],
       ),
     );
   }

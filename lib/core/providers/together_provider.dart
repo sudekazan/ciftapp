@@ -62,6 +62,13 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
   final Map<String, String> _quizDays = {};
   final Map<String, String> _whoMoreDays = {};
 
+  // Daily question chosen for each UTC day ('yyyy-mm-dd' -> question id),
+  // shared in the `dailyPicks` collection so both phones show the same
+  // question even if their catalogs (app versions) differ.
+  static const picksCollection = 'dailyPicks';
+  final Map<String, String> _dailyPicks = {};
+  bool _picksLoaded = false;
+
   final List<StreamSubscription> _answerSubs = [];
   bool _isLoaded = false;
 
@@ -71,7 +78,10 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
   /// Today's question. Both partners get the same question at the same
   /// moment: the day is counted in UTC, whatever their time zones are.
   DailyQuestion get todaysQuestion {
-    if (!DateUtils.isSameDay(_todaysQuestion.date, _utcToday())) _rebuild();
+    if (!DateUtils.isSameDay(_todaysQuestion.date, _utcToday())) {
+      _rebuild();
+      _ensureTodaysPick();
+    }
     return _todaysQuestion;
   }
 
@@ -221,8 +231,8 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
         .firstOrNull;
     final answeredId = answeredKey?.substring(0, answeredKey.indexOf('@'));
     final dayIndex = DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
-    final q = _dailyCatalog.where((c) => c['id'] == answeredId).firstOrNull ??
-        _dailyCatalog[dayIndex % _dailyCatalog.length];
+    Map<String, String>? byId(String? id) => id == null ? null : _dailyCatalog.where((c) => c['id'] == id).firstOrNull;
+    final q = byId(answeredId) ?? byId(_dailyPicks[dateKey]) ?? _dailyCatalog[dayIndex % _dailyCatalog.length];
     final key = '${q['id']}@$dateKey';
     final answer = _dailyAnswers[key];
     final partnerAnswer = _partnerDaily[key];
@@ -337,9 +347,25 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
     _partnerDaily.clear();
     _partnerQuiz.clear();
     _partnerWhoMore.clear();
+    _dailyPicks.clear();
+    _picksLoaded = false;
     _rebuild();
     notifyListeners();
     if (coupleId == null) return;
+
+    final picksSub = dataStore.listen(coupleId, picksCollection, (docs) {
+      _dailyPicks
+        ..clear()
+        ..addEntries([
+          for (final d in docs)
+            if (d['qid'] is String) MapEntry(d['id'] as String, d['qid'] as String),
+        ]);
+      _picksLoaded = true;
+      _rebuild();
+      _ensureTodaysPick();
+      notifyListeners();
+    });
+    if (picksSub != null) _answerSubs.add(picksSub);
 
     void listen<T>(String collection, Map<String, T> mine, Map<String, T> partner, [Map<String, String>? days]) {
       final sub = dataStore.listen(coupleId, collection, (docs) {
@@ -405,6 +431,19 @@ class TogetherProvider extends ChangeNotifier with CoupleBoundProvider {
 
     _rebuild();
     notifyListeners();
+  }
+
+  /// The first phone that opens on a new UTC day writes the day's question;
+  /// the other phone then shows that one.
+  void _ensureTodaysPick() {
+    final coupleId = _watchlist.coupleId;
+    if (!_picksLoaded || coupleId == null) return;
+    final today = _utcDayKey();
+    if (_dailyPicks.containsKey(today)) return;
+    final id = _todaysQuestion.id;
+    final qid = id.substring(0, id.indexOf('@'));
+    _dailyPicks[today] = qid;
+    unawaited(dataStore.merge(coupleId, picksCollection, today, {'qid': qid}));
   }
 
   void _pushAnswer(String collection, String id, Object value, {bool withDay = false}) {

@@ -20,6 +20,7 @@ abstract class CoupleDataStore {
     'answers',
     'quiz',
     'whoMore',
+    'dailyPicks',
     'reactions',
   ];
 

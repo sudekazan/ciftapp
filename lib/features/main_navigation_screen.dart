@@ -13,6 +13,7 @@ import 'auth/screens/pairing_screen.dart';
 import '../core/services/connection_status.dart';
 import '../core/services/notification_service.dart';
 import '../core/widgets/offline_banner.dart';
+import '../core/widgets/top_notification_banner.dart';
 import '../core/services/purchase_service.dart';
 import 'dreams/screens/dreams_screen.dart';
 import 'home/screens/home_screen.dart';
@@ -148,20 +149,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     if (!mounted || n == null) return;
     // The "thinking of you" pulse already opens its own dialog on the home screen.
     if (message.data['type'] == 'thinking_of_you') return;
-    final text = [n.title, n.body].whereType<String>().where((t) => t.isNotEmpty).join('\n');
-    if (text.isEmpty) return;
+    if ((n.title ?? '').isEmpty && (n.body ?? '').isEmpty) return;
     final tab = tabForNotification(message.data['type'] as String?);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(text),
-        behavior: SnackBarBehavior.floating,
-        action: tab == null
-            ? null
-            : SnackBarAction(
-                label: AppLocalizations.of(context).text('notif_open'),
-                onPressed: () => _openFromNotification(message.data),
-              ),
-      ),
+    TopNotificationBanner.show(
+      context,
+      title: n.title,
+      body: n.body,
+      onTap: tab == null ? null : () => _openFromNotification(message.data),
     );
   }
 
