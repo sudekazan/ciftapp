@@ -1,0 +1,4 @@
+/* Permission texts shown by iOS (English). */
+"NSCameraUsageDescription" = "Yanyana needs camera access so you can take photos and add them to your memories and profile.";
+"NSPhotoLibraryUsageDescription" = "Yanyana needs photo library access so you can choose the memories and photos you share with your partner.";
+"NSPhotoLibraryAddUsageDescription" = "Yanyana asks for permission to add photos so you can save the memory cards you share to your Photos.";

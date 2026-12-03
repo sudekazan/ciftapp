@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_links.dart';
@@ -49,7 +50,7 @@ class PrivacyPolicySheet extends StatelessWidget {
           Expanded(
             child: SingleChildScrollView(
               child: Text(
-                l10n.text('privacy_sheet_body'),
+                l10n.text(defaultTargetPlatform == TargetPlatform.android ? 'privacy_sheet_body_android' : 'privacy_sheet_body_ios'),
                 style: theme.textTheme.bodyMedium?.copyWith(height: 1.5, fontSize: 13),
               ),
             ),

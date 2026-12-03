@@ -1,0 +1,4 @@
+/* Permission texts shown by iOS (Turkish). */
+"NSCameraUsageDescription" = "Yanyana, anılarınıza ve profilinize fotoğraf çekip ekleyebilmeniz için kamera erişimine ihtiyaç duyar.";
+"NSPhotoLibraryUsageDescription" = "Yanyana, partnerinizle paylaştığınız anıları ve fotoğrafları seçebilmeniz için fotoğraf galerisi erişimine ihtiyaç duyar.";
+"NSPhotoLibraryAddUsageDescription" = "Yanyana, paylaştığınız anı kartlarını fotoğraflarınıza kaydedebilmeniz için galeriye ekleme izni ister.";

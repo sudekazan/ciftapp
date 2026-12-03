@@ -109,11 +109,33 @@ A big update for Yanyana!
 
 ### App Store reddi (1.0.1 build 3, 2026-11-02) ve düzeltmeler
 - [ ] 2.3.10: Ekran görüntüleri yenilenecek. Eskileri yapay mockup, uygulamanın gerçek ekranlarını göstermiyor. Yeniler gerçek uygulamadan (iPhone ve iPad) alınacak, Google Play ya da Android izi olmayacak.
-- [ ] 2.1(a): Demo içerik. Test cihazında içi dolu bir çift alanı (fotoğraflı anılar, notlar, kapsül, cevaplar, planlar) hazırla, partnersiz bırak, `CFT-` kodunu inceleme notuna yaz. İnceleme bitince alanı yeniden boşalt.
+- [ ] 2.1(a): Demo içerik. Test cihazında içi dolu bir çift alanı (fotoğraflı anılar, notlar, kapsül, cevaplar, planlar) hazırla, partnersiz bırak, `CFT-` kodunu inceleme notuna yaz (taslak aşağıda). İnceleme bitince alanı yeniden boşalt.
 - [x] 4 (Apple ile giriş düğmesi): 2026-11-04'te resmi `SignInWithAppleButton`'a geçildi.
 - [x] Kurallar, index ve fonksiyonlar deploy edildi (2026-11-27). Uygulama henüz yayında olmadığı için eski sürüm uyumu sorun değil.
 - [x] `docs/davet.html` içindeki `APP_STORE_ID` = `id6825781865`.
 - İlk yayın olduğu için App Store "Yenilikler" alanı bu sürümde kullanılmaz; metin bir sonraki güncellemede kullanılır.
+
+### İnceleme notu taslağı (App Review Information > Notes)
+Göndermeden önce `<CFT-XXXXXX>` yerine demo alanın kodunu yaz. Partner ayrılınca davet kilitlendiği için demo alan hiç eşleşmemiş, yeni bir alan olmalı.
+
+```text
+Yanyana is an app for couples: two partners join one shared space with an invite code (CFT-XXXXXX), and all content syncs between their two devices. No login or account is required.
+
+To review the paired experience, we prepared a demo couple space on our test device. It has sample memories, notes, plans and answers, and its partner seat is empty for you.
+
+How to join the demo space:
+1. Open the app and complete setup: enter a name, tap "Next: Our Start Date", "Next: Our Relationship Mode", then "Next: Set Up Your Couple Space".
+2. On "Step 4 / 4: Couple Space", choose "My Partner Has an Invite Code 🔑" and enter: <CFT-XXXXXX>
+3. Accept the consent checkbox and tap "Start Yanyana ❤️". You will see "You're connected! 🎉" and the shared content.
+
+Premium (in-app purchase):
+- After pairing, the subscription screen appears on its own only once, at least 6 hours later, so you don't need to wait for it.
+- To open it at any time: tap the profile icon at the top right of Home, then "Upgrade to Yanyana Premium". Purchases can be tested with a Sandbox account. One subscription covers both partners.
+
+Notifications:
+- Actions such as "Thinking of You" (the heart on Home), the daily question and new memories send a push notification to the partner's device, which is our test device. That is why they do not appear on the device that sent them.
+- You can also try the app without a partner: the paired features then show an invite instead.
+```
 
 ## Son uçtan uca test (TestFlight / kapalı test, iki cihaz)
 - [ ] Cihaz A eşleşmeden önce: kurulumdan sonra paywall açılmaz; kalp, saat, günün sorusu ve testler davet gösterir, sinyal hakkı düşmez
