@@ -9,6 +9,7 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
+@available(iOS 18.0, *)
 struct YanyanaDaysWidgetControl: ControlWidget {
     static let kind: String = "com.sudekazan.yanyana.YanyanaDaysWidget"
 
@@ -30,6 +31,7 @@ struct YanyanaDaysWidgetControl: ControlWidget {
     }
 }
 
+@available(iOS 18.0, *)
 extension YanyanaDaysWidgetControl {
     struct Value {
         var isRunning: Bool
@@ -48,6 +50,7 @@ extension YanyanaDaysWidgetControl {
     }
 }
 
+@available(iOS 18.0, *)
 struct TimerConfiguration: ControlConfigurationIntent {
     static let title: LocalizedStringResource = "Timer Name Configuration"
 

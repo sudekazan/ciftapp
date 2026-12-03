@@ -132,7 +132,7 @@ class _CoupleQuizScreenState extends State<CoupleQuizScreen> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 12),
+                  style: TextStyle(color: AppColors.primaryTextOf(context), fontWeight: FontWeight.bold, fontSize: 12),
                 ),
                 if (q.isMatch)
                   Container(
@@ -147,7 +147,7 @@ class _CoupleQuizScreenState extends State<CoupleQuizScreen> {
                         SizedBox(width: 4),
                         Text(
                           l10n.text('quiz_matched'),
-                          style: TextStyle(color: AppColors.accentTeal, fontSize: 11, fontWeight: FontWeight.bold),
+                          style: TextStyle(color: AppColors.accentTealTextOf(context), fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),

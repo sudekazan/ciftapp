@@ -343,8 +343,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
               style: TextStyle(fontSize: 11, color: secondaryText, height: 1.4),
               textAlign: TextAlign.center,
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            // Wraps to two lines at large text sizes instead of overflowing.
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton(
                   key: const Key('paywall_privacy_link'),
@@ -505,7 +507,14 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(detail, style: TextStyle(fontSize: 11, color: secondaryText)),
+                  Text(
+                    detail,
+                    // Secondary grey is below 4.5:1 on the selected (tinted) box.
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isSelected ? (isDark ? AppColors.darkTextPrimary : AppColors.textPrimary) : secondaryText,
+                    ),
+                  ),
                 ],
               ),
             ),

@@ -311,25 +311,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     if (!mounted) return;
 
     final l10n = AppLocalizations.of(context);
-    final allow = await showDialog<bool>(
+    // Apple 5.1.1(iv): the screen before the system prompt has a single
+    // "Continue" and always leads to the system prompt, where the user decides.
+    await showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         icon: const Icon(Icons.notifications_active_rounded, color: AppColors.primary, size: 36),
         title: Text(l10n.text('notif_prompt_title'), textAlign: TextAlign.center),
         content: Text(l10n.text('notif_prompt_body'), textAlign: TextAlign.center),
+        actionsAlignment: MainAxisAlignment.center,
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.text('notif_prompt_later')),
-          ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.text('notif_prompt_allow')),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.text('notif_prompt_continue')),
           ),
         ],
       ),
     );
-    if (allow == true) await NotificationService.instance.requestPermission();
+    if (!mounted) return;
+    await NotificationService.instance.requestPermission();
   }
 
   /// Once, right after pairing: the account is still anonymous, so a new

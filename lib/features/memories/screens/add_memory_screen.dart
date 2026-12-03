@@ -12,6 +12,7 @@ import '../../../core/models/memory_item.dart';
 import '../../../core/providers/memories_provider.dart';
 import '../../../core/services/photo_storage.dart';
 import '../../../core/services/review_service.dart';
+import '../../../core/constants/text_limits.dart';
 
 /// Opens the "new memory" screen after the free-plan limit check, optionally
 /// pre-filled (a finished dream, a reunion that just happened).
@@ -313,7 +314,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
                 ),
                 Text(
                   _t.textf('memory_photos_selected', {'n': _selectedImageUrls.length}),
-                  style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 12, color: AppColors.primaryTextOf(context), fontWeight: FontWeight.bold),
                 ),
               ],
             ),
@@ -426,6 +427,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
             TextField(
               textCapitalization: TextCapitalization.sentences,
               controller: _titleController,
+              inputFormatters: TextLimits.max(TextLimits.title),
               decoration: InputDecoration(
                 hintText: _t.text('memory_title_hint'),
                 prefixIcon: Icon(Icons.title_rounded, color: AppColors.primary),
@@ -489,6 +491,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
                       TextField(
                         textCapitalization: TextCapitalization.words,
                         controller: _locationController,
+                        inputFormatters: TextLimits.max(TextLimits.place),
                         decoration: InputDecoration(
                           hintText: _t.text('memory_location_hint'),
                           prefixIcon: Icon(Icons.location_on_rounded, color: AppColors.primary),
@@ -545,6 +548,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
             TextField(
               textCapitalization: TextCapitalization.sentences,
               controller: _noteController,
+              inputFormatters: TextLimits.max(TextLimits.longText),
               maxLines: 4,
               decoration: InputDecoration(
                 hintText: _t.text('memory_note'),
@@ -560,6 +564,7 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
                 Expanded(
                   child: TextField(
                     controller: _tagController,
+                    inputFormatters: TextLimits.max(TextLimits.tag),
                     decoration: InputDecoration(
                       hintText: _t.text('memory_tags_hint'),
                       prefixIcon: Icon(Icons.tag_rounded, color: AppColors.secondary),

@@ -11,6 +11,7 @@ import '../../../core/services/couple_sync_service.dart';
 import '../../../core/services/invite_service.dart';
 import '../../profile/widgets/account_backup_card.dart';
 import '../../../core/services/deep_link_service.dart';
+import '../../../core/constants/text_limits.dart';
 
 class InitialSetupScreen extends StatefulWidget {
   const InitialSetupScreen({super.key});
@@ -460,6 +461,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                 const SizedBox(height: 14),
                 TextField(
                   controller: _nameController,
+                  inputFormatters: TextLimits.max(TextLimits.name),
                   autofocus: false,
                   textCapitalization: TextCapitalization.words,
                   onSubmitted: (_) => _goToStep2Date(),
@@ -631,7 +633,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                           children: [
                             const Icon(Icons.edit_calendar_rounded, color: AppColors.primary, size: 16),
                             const SizedBox(width: 4),
-                            Text(_t.text('change'), style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold)),
+                            Text(_t.text('change'), style: TextStyle(color: AppColors.primaryTextOf(context), fontSize: 11, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -1167,9 +1169,9 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                           onTap: () => AppLinks.open(context, AppLinks.privacyPolicy),
                           child: Text(
                             _t.text('consent_privacy'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.primary,
+                              color: AppColors.primaryTextOf(context),
                               fontWeight: FontWeight.bold,
                               decoration: TextDecoration.underline,
                             ),
@@ -1186,9 +1188,9 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                           onTap: () => AppLinks.open(context, AppLinks.termsOfUse),
                           child: Text(
                             _t.text('consent_terms'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.primary,
+                              color: AppColors.primaryTextOf(context),
                               fontWeight: FontWeight.bold,
                               decoration: TextDecoration.underline,
                             ),

@@ -52,9 +52,11 @@ class ColivingSummaryCard extends StatelessWidget {
                         child: const Icon(Icons.check_circle_outline_rounded, color: AppColors.primary, size: 20),
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        l10n.text('pending_tasks'),
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
+                      Flexible(
+                        child: Text(
+                          l10n.text('pending_tasks'),
+                          style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
+                        ),
                       ),
                     ],
                   ),
@@ -173,7 +175,7 @@ class ColivingSummaryCard extends StatelessWidget {
                     ),
                     child: Text(
                       '${plansProvider.pendingShoppingCount} ${l10n.text('items_to_buy')}',
-                      style: const TextStyle(color: AppColors.accentTeal, fontSize: 11, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: AppColors.accentTealTextOf(context), fontSize: 11, fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],

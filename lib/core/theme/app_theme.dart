@@ -68,6 +68,10 @@ class AppTheme {
           fontWeight: FontWeight.w700,
         ),
       ),
+      // Small rose text needs a darker tone on white (4.5:1).
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.primaryDark),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -166,6 +170,10 @@ class AppTheme {
           fontSize: 20,
           fontWeight: FontWeight.w700,
         ),
+      ),
+      // Small rose text needs a lighter tone on dark surfaces (4.5:1).
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.primaryLight),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

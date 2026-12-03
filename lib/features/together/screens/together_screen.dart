@@ -11,6 +11,7 @@ import '../../../core/widgets/undo_snackbar.dart';
 import '../../../core/widgets/empty_state_card.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../../../core/models/daily_question.dart';
+import '../../../core/constants/text_limits.dart';
 
 class TogetherScreen extends StatelessWidget {
   const TogetherScreen({super.key});
@@ -48,6 +49,7 @@ class TogetherScreen extends StatelessWidget {
                   TextField(
                     textCapitalization: TextCapitalization.sentences,
                     controller: titleController,
+                    inputFormatters: TextLimits.max(TextLimits.title),
                     decoration: InputDecoration(labelText: l10n.text('watch_title_label')),
                   ),
                   const SizedBox(height: 14),
@@ -89,6 +91,7 @@ class TogetherScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   TextField(
                     controller: noteController,
+                    inputFormatters: TextLimits.max(TextLimits.longText),
                     maxLines: 2,
                     minLines: 1,
                     textCapitalization: TextCapitalization.sentences,

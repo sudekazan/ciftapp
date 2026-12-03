@@ -58,9 +58,11 @@ class DistanceHeaderCard extends StatelessWidget {
                       size: 14,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      user.mode.getTitle(appState.currentLanguage),
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                    Flexible(
+                      child: Text(
+                        user.mode.getTitle(appState.currentLanguage),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ],
                 ),
@@ -78,9 +80,11 @@ class DistanceHeaderCard extends StatelessWidget {
                   children: [
                     const Icon(Icons.favorite_rounded, color: Colors.white, size: 14),
                     const SizedBox(width: 6),
-                    Text(
-                      '${user.daysTogether} ${l10n.text('days_together')}',
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    Flexible(
+                      child: Text(
+                        '${user.daysTogether} ${l10n.text('days_together')}',
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ],
                 ),
@@ -224,7 +228,7 @@ class DistanceHeaderCard extends StatelessWidget {
                       icon: const Icon(Icons.send_rounded, size: 14, color: AppColors.primary),
                       label: Text(
                         l10n.text('invite_btn'),
-                        style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold),
+                        style: const TextStyle(color: AppColors.primaryDark, fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,

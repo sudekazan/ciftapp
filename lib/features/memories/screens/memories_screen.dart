@@ -14,6 +14,7 @@ import 'add_memory_screen.dart';
 import 'memory_detail_screen.dart';
 import '../widgets/memory_photo.dart';
 import '../widgets/export_memories.dart';
+import '../../../core/constants/text_limits.dart';
 
 class MemoriesScreen extends StatefulWidget {
   const MemoriesScreen({super.key});
@@ -66,6 +67,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
         builder: (context, setModalState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           return AlertDialog(
+            scrollable: true,
             title: Text(_t.text('add_countdown')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -73,6 +75,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                 TextField(
                   textCapitalization: TextCapitalization.sentences,
                   controller: titleTrController,
+                  inputFormatters: TextLimits.max(TextLimits.title),
                   decoration: InputDecoration(labelText: _t.text('countdown_title_label')),
                 ),
                 const SizedBox(height: 14),
@@ -468,7 +471,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                             ),
                             Row(
                               children: [
-                                Text(_t.text('view'), style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold)),
+                                Text(_t.text('view'), style: TextStyle(color: AppColors.primaryTextOf(context), fontSize: 12, fontWeight: FontWeight.bold)),
                                 SizedBox(width: 2),
                                 Icon(Icons.chevron_right_rounded, color: AppColors.primary, size: 18),
                               ],

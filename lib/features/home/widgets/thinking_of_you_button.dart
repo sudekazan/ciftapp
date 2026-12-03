@@ -301,14 +301,16 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
                 children: [
                   const Icon(Icons.flash_on_rounded, color: AppColors.primary, size: 14),
                   const SizedBox(width: 6),
-                  Text(
-                    !appState.lastPulseFromPartner
-                        ? l10n.text('pulse_status_sent')
-                        : l10n.textf('pulse_status_received', {'name': user.partnerName ?? l10n.text('partner')}),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 12,
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      !appState.lastPulseFromPartner
+                          ? l10n.text('pulse_status_sent')
+                          : l10n.textf('pulse_status_received', {'name': user.partnerName ?? l10n.text('partner')}),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 12,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],

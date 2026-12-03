@@ -62,23 +62,27 @@ class _DualClockCardState extends State<DualClockCard> {
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
             ),
-            SizedBox(
-              height: 320,
-              child: ListView(
-                children: offsets
-                    .map(
-                      (o) => ListTile(
-                        title: Text(_formatOffset(o)),
-                        trailing: o == appState.partnerUtcOffsetMinutes
-                            ? const Icon(Icons.check_rounded, color: AppColors.primary)
-                            : null,
-                        onTap: () {
-                          appState.setPartnerUtcOffset(o);
-                          Navigator.pop(ctx);
-                        },
-                      ),
-                    )
-                    .toList(),
+            // Shrinks below 320 when the sheet is short (small phone, large text).
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: offsets
+                      .map(
+                        (o) => ListTile(
+                          title: Text(_formatOffset(o)),
+                          trailing: o == appState.partnerUtcOffsetMinutes
+                              ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                              : null,
+                          onTap: () {
+                            appState.setPartnerUtcOffset(o);
+                            Navigator.pop(ctx);
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
               ),
             ),
           ],
@@ -136,9 +140,11 @@ class _DualClockCardState extends State<DualClockCard> {
                 children: [
                   const Icon(Icons.schedule_rounded, color: AppColors.secondary, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    l10n.text('clock_title'),
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
+                  Flexible(
+                    child: Text(
+                      l10n.text('clock_title'),
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
                   ),
                 ],
               ),
@@ -153,7 +159,7 @@ class _DualClockCardState extends State<DualClockCard> {
                     diffText,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontSize: 11,
-                      color: AppColors.secondary,
+                      color: isDark ? AppColors.darkTextPrimary : AppColors.secondary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -179,9 +185,11 @@ class _DualClockCardState extends State<DualClockCard> {
                         children: [
                           const Icon(Icons.location_on_rounded, size: 14, color: AppColors.primary),
                           const SizedBox(width: 4),
-                          Text(
-                            l10n.text('you'),
-                            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                          Flexible(
+                            child: Text(
+                              l10n.text('you'),
+                              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                            ),
                           ),
                         ],
                       ),

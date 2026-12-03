@@ -37,6 +37,23 @@ class AppColors {
   static Color textSecondaryOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? darkTextSecondary : textSecondary;
 
+  // Text-only tones of the accents for small text (at least 4.5:1).
+  // Backgrounds, buttons and the brand colors stay as they are.
+  static const Color secondaryText = Color(0xFF5E35B1);
+  static const Color accentTealText = Color(0xFF00796B);
+  static const Color accentTealTextDark = Color(0xFF4DB6AC);
+
+  static bool _isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
+
+  /// Small rose text: primaryDark on light, primaryLight on dark.
+  static Color primaryTextOf(BuildContext context) => _isDark(context) ? primaryLight : primaryDark;
+
+  /// Small purple text on a purple-tinted chip.
+  static Color secondaryTextOf(BuildContext context) => _isDark(context) ? secondaryLight : secondaryText;
+
+  /// Small teal text.
+  static Color accentTealTextOf(BuildContext context) => _isDark(context) ? accentTealTextDark : accentTealText;
+
   // Gradients
   static const LinearGradient primaryGradient = LinearGradient(
     colors: [Color(0xFFE25B6C), Color(0xFFFF7E67)],

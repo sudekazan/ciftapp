@@ -21,6 +21,7 @@ import '../widgets/account_backup_card.dart';
 import '../widgets/notification_settings_tile.dart';
 import '../widgets/profile_avatar.dart';
 import '../../memories/widgets/export_memories.dart';
+import '../../../core/constants/text_limits.dart';
 
 class ProfileSettingsScreen extends StatelessWidget {
   const ProfileSettingsScreen({super.key});
@@ -37,6 +38,7 @@ class ProfileSettingsScreen extends StatelessWidget {
         content: TextField(
           textCapitalization: TextCapitalization.words,
           controller: controller,
+          inputFormatters: TextLimits.max(TextLimits.name),
           autofocus: true,
           decoration: InputDecoration(
             labelText: l10n.text('profile_name_label'),

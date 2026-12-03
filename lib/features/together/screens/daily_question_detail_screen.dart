@@ -12,6 +12,7 @@ import '../../../core/widgets/nudge_button.dart';
 import '../../../core/widgets/streak_chip.dart';
 import '../../../core/widgets/reaction_bar.dart';
 import '../../auth/widgets/invite_partner_sheet.dart';
+import '../../../core/constants/text_limits.dart';
 
 class DailyQuestionDetailScreen extends StatefulWidget {
   const DailyQuestionDetailScreen({super.key});
@@ -219,6 +220,7 @@ class _DailyQuestionDetailScreenState extends State<DailyQuestionDetailScreen> {
         TextField(
           textCapitalization: TextCapitalization.sentences,
           controller: _answerController,
+          inputFormatters: TextLimits.max(TextLimits.longText),
           maxLines: 3,
           decoration: InputDecoration(
             hintText: l10n.text('write_your_answer'),

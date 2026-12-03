@@ -13,6 +13,7 @@ import '../../../core/widgets/undo_snackbar.dart';
 import '../../memories/screens/add_memory_screen.dart';
 import '../../../core/providers/reactions_provider.dart';
 import '../../../core/widgets/reaction_bar.dart';
+import '../../../core/constants/text_limits.dart';
 
 class DreamsScreen extends StatefulWidget {
   const DreamsScreen({super.key});
@@ -135,6 +136,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   TextField(
                     textCapitalization: TextCapitalization.sentences,
                     controller: titleController,
+                    inputFormatters: TextLimits.max(TextLimits.title),
                     decoration: InputDecoration(
                       labelText: _t.text('dream_title_label'),
                       hintText: _t.text('dream_title_hint'),
@@ -162,6 +164,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   TextField(
                     textCapitalization: TextCapitalization.sentences,
                     controller: targetDateController,
+                    inputFormatters: TextLimits.max(TextLimits.title),
                     decoration: InputDecoration(
                       labelText: _t.text('dream_target_label'),
                       hintText: _t.text('dream_target_hint'),
@@ -171,6 +174,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   const SizedBox(height: 14),
                   TextField(
                     controller: noteController,
+                    inputFormatters: TextLimits.max(TextLimits.longText),
                     maxLines: 2,
                     minLines: 1,
                     textCapitalization: TextCapitalization.sentences,
@@ -256,6 +260,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   TextField(
                     textCapitalization: TextCapitalization.sentences,
                     controller: titleController,
+                    inputFormatters: TextLimits.max(TextLimits.title),
                     decoration: InputDecoration(
                       labelText: _t.text('note_title_label'),
                       hintText: _t.text('note_title_hint'),
@@ -265,6 +270,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                   TextField(
                     textCapitalization: TextCapitalization.sentences,
                     controller: contentController,
+                    inputFormatters: TextLimits.max(TextLimits.longText),
                     maxLines: 4,
                     decoration: InputDecoration(
                       labelText: _t.text('note_content_label'),
@@ -617,7 +623,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                           ),
                           child: Text(
                             _categoryLabel(item.category),
-                            style: const TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.bold),
+                            style: TextStyle(fontSize: 11, color: AppColors.primaryTextOf(context), fontWeight: FontWeight.bold),
                           ),
                         ),
                         if (item.targetDate != null) ...[
@@ -637,7 +643,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                         _t.textf('dream_completed_on', {
                           'date': DateFormat('d MMMM yyyy', _lang).format(item.completedDate!),
                         }),
-                        style: const TextStyle(fontSize: 11, color: AppColors.accentTeal, fontWeight: FontWeight.w600),
+                        style: TextStyle(fontSize: 11, color: AppColors.accentTealTextOf(context), fontWeight: FontWeight.w600),
                       ),
                     ],
                     if (item.note != null) ...[
@@ -813,10 +819,10 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                                 const SizedBox(width: 4),
                                 Text(
                                   _t.text('note_locked_badge'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.secondary,
+                                    color: AppColors.secondaryTextOf(context),
                                   ),
                                 ),
                               ],

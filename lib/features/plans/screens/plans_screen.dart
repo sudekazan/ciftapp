@@ -7,6 +7,7 @@ import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/plans_provider.dart';
 import '../../../core/widgets/undo_snackbar.dart';
 import '../../../core/models/plan_item.dart';
+import '../../../core/constants/text_limits.dart';
 
 class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
@@ -64,12 +65,14 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                   TextField(
                     textCapitalization: TextCapitalization.sentences,
                     controller: titleController,
+                    inputFormatters: TextLimits.max(TextLimits.title),
                     decoration: InputDecoration(labelText: _t.text('event_title_label')),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     textCapitalization: TextCapitalization.sentences,
                     controller: descController,
+                    inputFormatters: TextLimits.max(TextLimits.longText),
                     decoration: InputDecoration(labelText: _t.text('event_desc_label')),
                   ),
                   const SizedBox(height: 16),
@@ -151,6 +154,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           return AlertDialog(
+            scrollable: true,
             title: Text(_t.text('add_task')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -158,6 +162,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 TextField(
                   textCapitalization: TextCapitalization.sentences,
                   controller: titleController,
+                  inputFormatters: TextLimits.max(TextLimits.title),
                   decoration: InputDecoration(labelText: _t.text('task_title_label')),
                 ),
                 const SizedBox(height: 16),
@@ -232,6 +237,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           return AlertDialog(
+            scrollable: true,
             title: Text(_t.text('add_shopping_item')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -239,6 +245,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 TextField(
                   textCapitalization: TextCapitalization.sentences,
                   controller: nameController,
+                  inputFormatters: TextLimits.max(TextLimits.title),
                   decoration: InputDecoration(labelText: _t.text('shopping_name_label')),
                 ),
                 const SizedBox(height: 16),

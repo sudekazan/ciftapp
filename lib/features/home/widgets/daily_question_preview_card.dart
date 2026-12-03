@@ -49,9 +49,11 @@ class DailyQuestionPreviewCard extends StatelessWidget {
                     child: const Icon(Icons.help_outline_rounded, color: AppColors.primary, size: 20),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    l10n.text('daily_question_title'),
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
+                  Flexible(
+                    child: Text(
+                      l10n.text('daily_question_title'),
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
                   ),
                 ],
               ),
@@ -72,12 +74,14 @@ class DailyQuestionPreviewCard extends StatelessWidget {
                       color: question.isRevealed ? AppColors.accentTeal : AppColors.accentGold,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      l10n.text(question.isRevealed ? 'dq_preview_open' : 'dq_preview_locked'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: question.isRevealed ? AppColors.accentTeal : AppColors.accentGold,
+                    Flexible(
+                      child: Text(
+                        l10n.text(question.isRevealed ? 'dq_preview_open' : 'dq_preview_locked'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: question.isRevealed ? AppColors.accentTealTextOf(context) : AppColors.accentGold,
+                        ),
                       ),
                     ),
                   ],
