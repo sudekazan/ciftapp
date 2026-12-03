@@ -10,7 +10,6 @@ import '../../../core/services/account_service.dart';
 import '../../../core/services/couple_sync_service.dart';
 import '../../../core/services/invite_service.dart';
 import '../../profile/widgets/account_backup_card.dart';
-import '../../main_navigation_screen.dart';
 import '../../../core/services/deep_link_service.dart';
 
 class InitialSetupScreen extends StatefulWidget {
@@ -157,11 +156,11 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
       return;
     }
 
+    // MaterialApp.home switches to the main screen on its own. Pushing it here
+    // would replace the home route, and after an account deletion the app
+    // could no longer fall back to this screen.
     if (!mounted) return;
     setState(() => _isLoading = false);
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-    );
   }
 
   /// New phone: sign in with the linked Apple/Google account and reconnect to
@@ -197,11 +196,8 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
     final restored = uid != null && await appState.restoreFromAccount();
     if (!mounted) return;
     setState(() => _isLoading = false);
-    if (restored) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
-      );
-    } else if (uid != null) {
+    // When restored, MaterialApp.home switches to the main screen on its own.
+    if (!restored && uid != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t.text('account_signin_no_space'))));
     }
   }

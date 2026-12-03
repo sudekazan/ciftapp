@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -123,7 +124,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              l10n.text('subscription_manage_hint'),
+              l10n.text(defaultTargetPlatform == TargetPlatform.android ? 'subscription_manage_hint_android' : 'subscription_manage_hint_ios'),
               style: theme.textTheme.bodyMedium?.copyWith(fontSize: 11.5),
               textAlign: TextAlign.center,
             ),

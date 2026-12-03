@@ -53,6 +53,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Yanyana, anılarınıza ve profilinize fotoğraf çekip ekleyebilmeniz için kamera erişimine ihtiyaç duyar.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Yanyana, paylaştığınız anı kartlarını fotoğraflarınıza kaydedebilmeniz için galeriye ekleme izni ister.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Yanyana, partnerinizle paylaştığınız anıları ve fotoğrafları seçebilmeniz için fotoğraf galerisi erişimine ihtiyaç duyar.</string>
 	<key>UIApplicationSceneManifest</key>

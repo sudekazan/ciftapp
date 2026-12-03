@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ciftapp/core/localization/app_localizations.dart';
 import 'package:ciftapp/core/providers/app_state_provider.dart';
+import 'package:ciftapp/features/auth/screens/initial_setup_screen.dart';
 import 'package:ciftapp/features/auth/widgets/invite_partner_sheet.dart';
+import 'package:ciftapp/features/main_navigation_screen.dart';
 import 'package:ciftapp/features/premium/screens/paywall_screen.dart';
 import 'package:ciftapp/main.dart';
 import 'package:provider/provider.dart';
@@ -173,5 +176,48 @@ void main() {
     expect(find.text('Partnerine Gönder'), findsOneWidget);
     final appState = Provider.of<AppStateProvider>(tester.element(find.byType(InvitePartnerSheet)), listen: false);
     expect(appState.pulsesSentToday, 0);
+  });
+
+  testWidgets('deleting the account right after setup returns to the setup screen', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'ciftapp_setup_completed': false, 'ciftapp_language': 'tr'});
+    final t = AppLocalizations(const Locale('tr'));
+
+    await tester.pumpWidget(MultiProvider(providers: appProviders(), child: const CiftApp()));
+    await tester.pumpAndSettle();
+
+    Future<void> tapText(String key) async {
+      final button = find.text(t.text(key));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.enterText(find.byType(TextField).first, 'Sude');
+    await tapText('setup_next_date');
+    await tapText('setup_next_mode');
+    await tapText('setup_next_pairing');
+    final consent = find.byType(Checkbox);
+    await tester.ensureVisible(consent);
+    await tester.tap(consent);
+    await tester.pumpAndSettle();
+    final start = find.text(t.text('setup_start_btn'));
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await pumpFor(tester, 1000);
+
+    expect(find.byType(MainNavigationScreen), findsOneWidget);
+
+    // Same steps as Profile > Delete Account after the account is gone.
+    final context = tester.element(find.byType(MainNavigationScreen));
+    final appState = Provider.of<AppStateProvider>(context, listen: false);
+    final nav = Navigator.of(context);
+    await appState.deleteAccount();
+    nav.popUntil((route) => route.isFirst);
+    await pumpFor(tester, 1000);
+
+    expect(appState.hasCompletedSetup, isFalse);
+    expect(find.byType(InitialSetupScreen), findsOneWidget);
+    expect(find.byType(MainNavigationScreen), findsNothing);
   });
 }

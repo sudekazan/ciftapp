@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -338,7 +339,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
               const SizedBox(height: 6),
             ],
             Text(
-              l10n.text('auto_renew_info'),
+              l10n.text(defaultTargetPlatform == TargetPlatform.android ? 'auto_renew_info_android' : 'auto_renew_info_ios'),
               style: TextStyle(fontSize: 11, color: secondaryText, height: 1.4),
               textAlign: TextAlign.center,
             ),
