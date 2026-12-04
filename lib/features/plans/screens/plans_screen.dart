@@ -8,9 +8,16 @@ import '../../../core/providers/plans_provider.dart';
 import '../../../core/widgets/undo_snackbar.dart';
 import '../../../core/models/plan_item.dart';
 import '../../../core/constants/text_limits.dart';
+import '../widgets/watchlist_tab.dart';
 
 class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
+
+  /// Sub tabs, in order.
+  static const calendarTab = 0, tasksTab = 1, shoppingTab = 2, watchlistTab = 3;
+
+  /// Set to a sub tab to switch to it (e.g. when a notification opens Plans).
+  static final openTab = ValueNotifier<int?>(null);
 
   @override
   State<PlansScreen> createState() => _PlansScreenState();
@@ -25,11 +32,21 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
+    PlansScreen.openTab.addListener(_openRequestedTab);
+    _openRequestedTab();
+  }
+
+  void _openRequestedTab() {
+    final tab = PlansScreen.openTab.value;
+    if (tab == null || tab < 0 || tab >= _tabController.length) return;
+    _tabController.animateTo(tab);
+    PlansScreen.openTab.value = null;
   }
 
   @override
   void dispose() {
+    PlansScreen.openTab.removeListener(_openRequestedTab);
     _tabController.dispose();
     super.dispose();
   }
@@ -40,8 +57,10 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
       _showAddEventDialog();
     } else if (currentTab == 1) {
       _showAddTaskDialog();
-    } else {
+    } else if (currentTab == 2) {
       _showAddShoppingDialog();
+    } else {
+      WatchlistTab.showEditor(context);
     }
   }
 
@@ -294,6 +313,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 15.5;
 
     return Scaffold(
       appBar: AppBar(
@@ -305,16 +325,27 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
           indicatorColor: AppColors.primary,
           indicatorWeight: 3,
           labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          // Four tabs: less side padding so the labels fit on a phone; with
+          // large text they would be cut, so the bar scrolls instead.
+          isScrollable: largeText,
+          tabAlignment: largeText ? TabAlignment.start : null,
+          labelPadding: EdgeInsets.symmetric(horizontal: largeText ? 14 : 4),
           tabs: [
             Tab(icon: const Icon(Icons.calendar_month_rounded, size: 20), text: l10n.text('tab_calendar')),
             Tab(icon: const Icon(Icons.checklist_rounded, size: 20), text: l10n.text('tab_tasks')),
             Tab(icon: const Icon(Icons.shopping_bag_outlined, size: 20), text: l10n.text('tab_shopping')),
+            Tab(icon: const Icon(Icons.movie_filter_outlined, size: 20), text: l10n.text('tab_watchlist')),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
-        children: [_buildCalendarTab(theme, isDark), _buildTasksTab(theme, isDark), _buildShoppingTab(theme, isDark)],
+        children: [
+          _buildCalendarTab(theme, isDark),
+          _buildTasksTab(theme, isDark),
+          _buildShoppingTab(theme, isDark),
+          const WatchlistTab(),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         // Tabs live in one IndexedStack: each FAB needs its own hero tag.

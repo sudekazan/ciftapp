@@ -58,6 +58,7 @@ class AppLocalizations {
       'tab_calendar': 'Takvim',
       'tab_tasks': 'Görevler',
       'tab_shopping': 'Alışveriş',
+      'tab_watchlist': 'Film & Dizi',
       'add_event': 'Yeni Etkinlik Ekle',
       'add_task': 'Yeni Görev Ekle',
       'add_shopping_item': 'Alışveriş Listesine Ekle',
@@ -67,7 +68,6 @@ class AppLocalizations {
       'section_games': 'Çift Oyunları',
       'quiz_how_well': 'Beni Ne Kadar Tanıyorsun?',
       'quiz_who_more': 'Hangimiz Daha...?',
-      'section_watchlist': 'Ortak İzleme Listesi',
       'add_to_watchlist': 'İzleme Listesine Ekle',
 
       // Memories
@@ -762,6 +762,7 @@ class AppLocalizations {
       'tab_calendar': 'Calendar',
       'tab_tasks': 'Tasks',
       'tab_shopping': 'Shopping',
+      'tab_watchlist': 'Watchlist',
       'add_event': 'Add Event',
       'add_task': 'Add Task',
       'add_shopping_item': 'Add to Shopping List',
@@ -771,7 +772,6 @@ class AppLocalizations {
       'section_games': 'Couple Games',
       'quiz_how_well': 'How Well Do You Know Me?',
       'quiz_who_more': "Who's More Likely To...?",
-      'section_watchlist': 'Shared Watchlist',
       'add_to_watchlist': 'Add to Watchlist',
 
       // Memories

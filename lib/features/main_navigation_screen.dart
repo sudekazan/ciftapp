@@ -33,6 +33,25 @@ class MainNavigationScreen extends StatefulWidget {
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+
+  /// Tab that a push of [type] belongs to.
+  static int? tabForNotification(String? type) => switch (type) {
+        'thinking_of_you' || 'reunion' || 'reminder' || 'celebration' || 'mode' => 0,
+        'note' || 'bucket' || 'reaction_note' => 1,
+        'events' || 'tasks' || 'shopping' || 'event_reminder' || 'task_done' || 'shopping_done' || 'watchlist' => 2,
+        'daily_question' || 'nudge' || 'reaction_answer' => 3,
+        'memory' || 'countdowns' || 'reaction_memory' => 4,
+        _ => null,
+      };
+
+  /// Sub tab of Plans that a push of [type] belongs to.
+  static int? plansTabForNotification(String? type) => switch (type) {
+        'events' || 'event_reminder' => PlansScreen.calendarTab,
+        'tasks' || 'task_done' => PlansScreen.tasksTab,
+        'shopping' || 'shopping_done' => PlansScreen.shoppingTab,
+        'watchlist' => PlansScreen.watchlistTab,
+        _ => null,
+      };
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> with WidgetsBindingObserver {
@@ -47,16 +66,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
 
   static const _celebratedAtKey = 'ciftapp_paired_celebrated_at';
   static const _soloBackupMemories = 3;
-
-  /// Tab that a push of [type] belongs to.
-  static int? tabForNotification(String? type) => switch (type) {
-        'thinking_of_you' || 'reunion' || 'reminder' || 'celebration' || 'mode' => 0,
-        'note' || 'bucket' || 'reaction_note' => 1,
-        'events' || 'tasks' || 'shopping' || 'event_reminder' || 'task_done' || 'shopping_done' => 2,
-        'daily_question' || 'watchlist' || 'nudge' || 'reaction_answer' => 3,
-        'memory' || 'countdowns' || 'reaction_memory' => 4,
-        _ => null,
-      };
 
   static const _notifPromptKey = 'ciftapp_notif_prompted';
   static const _backupPromptKey = 'ciftapp_backup_prompted';
@@ -105,11 +114,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
   /// memory, or today's question. Other types stop at their tab.
   void _openFromNotification(Map<String, dynamic> data) {
     final type = data['type'] as String?;
-    final tab = tabForNotification(type);
+    final tab = MainNavigationScreen.tabForNotification(type);
     if (tab == null || !mounted) return;
     final nav = Navigator.of(context);
     nav.popUntil((route) => route.isFirst);
     setState(() => _currentIndex = tab);
+    final plansTab = MainNavigationScreen.plansTabForNotification(type);
+    if (plansTab != null) PlansScreen.openTab.value = plansTab;
     final detail = _detailScreenFor(type, data);
     if (detail != null) nav.push(MaterialPageRoute(builder: (_) => detail));
   }
@@ -157,7 +168,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     // The "thinking of you" pulse already opens its own dialog on the home screen.
     if (message.data['type'] == 'thinking_of_you') return;
     if ((n.title ?? '').isEmpty && (n.body ?? '').isEmpty) return;
-    final tab = tabForNotification(message.data['type'] as String?);
+    final tab = MainNavigationScreen.tabForNotification(message.data['type'] as String?);
     TopNotificationBanner.show(
       context,
       title: n.title,

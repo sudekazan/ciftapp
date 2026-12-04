@@ -1,4 +1,5 @@
 import 'package:ciftapp/core/localization/app_localizations.dart';
+import 'package:ciftapp/features/main_navigation_screen.dart';
 import 'package:ciftapp/features/plans/screens/plans_screen.dart';
 import 'package:ciftapp/main.dart';
 import 'package:flutter/material.dart';
@@ -56,5 +57,38 @@ void main() {
 
     expect(find.text('Gelecek Buluşmamız'), findsNothing);
     expect(find.text('İzmir'), findsNothing);
+  });
+
+  testWidgets('the shared watchlist is the fourth plans tab', (tester) async {
+    await pumpPlans(tester, {});
+
+    await tester.tap(find.text('Film & Dizi'));
+    await tester.pumpAndSettle();
+    expect(find.text('İzleme listeniz boş'), findsOneWidget);
+
+    // The add button opens the watchlist dialog on this tab.
+    await tester.tap(find.text('Yeni Ekle'));
+    await tester.pumpAndSettle();
+    expect(find.text('İzleme Listesine Ekle'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Dune');
+    await tester.tap(find.text('Ekle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dune'), findsOneWidget);
+  });
+
+  testWidgets('a notification can open a plans sub tab', (tester) async {
+    await pumpPlans(tester, {});
+
+    PlansScreen.openTab.value = PlansScreen.watchlistTab;
+    await tester.pumpAndSettle();
+    expect(find.text('İzleme listeniz boş'), findsOneWidget);
+    expect(PlansScreen.openTab.value, isNull);
+  });
+
+  test('watchlist pushes open the watchlist tab of plans', () {
+    expect(MainNavigationScreen.tabForNotification('watchlist'), 2);
+    expect(MainNavigationScreen.plansTabForNotification('watchlist'), PlansScreen.watchlistTab);
+    expect(MainNavigationScreen.plansTabForNotification('task_done'), PlansScreen.tasksTab);
+    expect(MainNavigationScreen.plansTabForNotification('memory'), isNull);
   });
 }
