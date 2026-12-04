@@ -148,18 +148,27 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                     }
                   },
                 ),
+                // Inside the content, not among the actions: three buttons do
+                // not fit in one row and the dialog stacked them.
+                if (user.nextReunionDate != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    key: const Key('reunion_remove'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    onPressed: () async {
+                      await appState.clearReunion();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: Text(_t.text('reunion_remove')),
+                  ),
+                ],
               ],
             ),
             actions: [
-              if (user.nextReunionDate != null)
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-                  onPressed: () async {
-                    await appState.clearReunion();
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: Text(_t.text('reunion_remove')),
-                ),
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 onPressed: () async {

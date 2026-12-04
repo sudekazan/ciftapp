@@ -123,21 +123,32 @@ class ReactionBar extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.text('reaction_comment_title')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: ReactionsProvider.commentMax,
-          maxLines: 3,
-          minLines: 1,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: l10n.text('reaction_comment_label')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: ReactionsProvider.commentMax,
+              maxLines: 3,
+              minLines: 1,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: l10n.text('reaction_comment_label')),
+            ),
+            // Inside the content, not among the actions: three buttons do
+            // not fit in one row and the dialog stacked them.
+            if (current != null)
+              TextButton.icon(
+                key: const Key('reaction_comment_remove'),
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                onPressed: () => Navigator.pop(ctx, ''),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: Text(l10n.text('reaction_comment_remove')),
+              ),
+          ],
         ),
         actions: [
-          if (current != null)
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, ''),
-              child: Text(l10n.text('reaction_comment_remove')),
-            ),
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.text('cancel'))),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, controller.text),
