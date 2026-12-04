@@ -95,6 +95,19 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
     );
   }
 
+  /// Son sinyalin durumu; hazır sinyalde türünü yazar ("sana iyi geceler dedi 🌙").
+  static String _statusText(AppLocalizations l10n, AppStateProvider appState, String partnerName) {
+    final kind = appState.lastPulseKind;
+    if (!appState.lastPulseFromPartner) {
+      return kind == PulseKind.heart
+          ? l10n.text('pulse_status_sent')
+          : l10n.textf('pulse_kind_sent', {'signal': '${l10n.text(kind.labelKey)} ${kind.emoji}'});
+    }
+    return kind == PulseKind.heart
+        ? l10n.textf('pulse_status_received', {'name': partnerName})
+        : '${l10n.textf('pulse_kind_received_${kind.id}', {'name': partnerName})} ${kind.emoji}';
+  }
+
   void _showReceivedThinkingOfYouDialog(BuildContext context, String partnerName, PulseKind kind) {
     final l10n = AppLocalizations.of(context);
     final isHeart = kind == PulseKind.heart;
@@ -303,9 +316,7 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      !appState.lastPulseFromPartner
-                          ? l10n.text('pulse_status_sent')
-                          : l10n.textf('pulse_status_received', {'name': user.partnerName ?? l10n.text('partner')}),
+                      _statusText(l10n, appState, user.partnerName ?? l10n.text('partner')),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontSize: 12,
                         color: AppColors.primary,

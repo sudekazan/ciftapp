@@ -178,6 +178,14 @@ test('pulse pushes are throttled when the same sender taps repeatedly', () => {
   assert.equal(h.shouldPushPulse(p(0), p(0)), false);
 });
 
+test('a different signal right after a heart is still pushed', () => {
+  const p = (sec, kind) => ({ senderId: 'a', kind, iso: `2026-01-01T00:00:${String(sec).padStart(2, '0')}Z` });
+  assert.equal(h.shouldPushPulse(p(5, 'hug'), p(0, 'heart')), true);
+  assert.equal(h.shouldPushPulse(p(5, 'night'), p(0)), true);
+  assert.equal(h.shouldPushPulse(p(5, 'hug'), p(0, 'hug')), false);
+  assert.equal(h.shouldPushPulse(p(5, 'heart'), p(0)), false);
+});
+
 test('bookkeeping-only couple writes are ignored', () => {
   assert.equal(h.onlyBookkeepingChanged({ a: 1, remindedDay: {} }, { a: 1, remindedDay: { x: '2026-01-01' } }), true);
   assert.equal(h.onlyBookkeepingChanged({ a: 1 }, { a: 2 }), false);

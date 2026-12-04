@@ -290,12 +290,17 @@ function onlyBookkeepingChanged(before, after) {
   return true;
 }
 
-/** Art arda gelen "seni düşünüyorum" sinyallerinde push sınırı (spam önleme). */
+/**
+ * Art arda gelen "seni düşünüyorum" sinyallerinde push sınırı (spam önleme).
+ * Yalnızca aynı kişinin aynı türdeki tekrarı susturulur; kalpten hemen sonra
+ * gönderilen "sarılmak istiyorum" gibi farklı bir sinyal yine bildirilir.
+ */
 const PULSE_PUSH_GAP_MS = 20 * 1000;
 function shouldPushPulse(pulse, prevPulse) {
   if (!pulse || !pulse.senderId || !pulse.iso) return false;
   if (!prevPulse || !prevPulse.iso) return true;
   if (prevPulse.iso === pulse.iso) return false;
+  if (pulseMessageKey(prevPulse) !== pulseMessageKey(pulse)) return true;
   const gap = Date.parse(pulse.iso) - Date.parse(prevPulse.iso);
   return !(prevPulse.senderId === pulse.senderId && Number.isFinite(gap) && gap < PULSE_PUSH_GAP_MS);
 }
