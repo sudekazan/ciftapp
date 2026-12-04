@@ -12,7 +12,7 @@
         "default": {
           "projectId": "yanyana-8d7ce",
           "appId": "1:39799298832:ios:50d243a0e7907dfe10a395",
-          "uploadDebugSymbols": false,
+          "uploadDebugSymbols": true,
           "fileOutput": "ios/Runner/GoogleService-Info.plist"
         }
       },

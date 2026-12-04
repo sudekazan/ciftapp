@@ -16,17 +16,8 @@ import '../../../core/constants/text_limits.dart';
 class TogetherScreen extends StatelessWidget {
   const TogetherScreen({super.key});
 
-  /// Platform values are stored as entered; only "Sinema" needs translating.
-  /// An empty platform means none was chosen (the field is optional).
-  static String _platformLabel(AppLocalizations l10n, String platform) =>
-      platform == 'Sinema' ? l10n.text('platform_cinema') : platform;
-
-  static String _watchSubtitle(AppLocalizations l10n, WatchlistItem item) {
-    final addedBy = l10n.textf('added_by', {'name': item.addedBy});
-    return item.platform.isEmpty ? addedBy : '${_platformLabel(l10n, item.platform)} • $addedBy';
-  }
-
-  static const _platforms = ['Netflix', 'Prime Video', 'BluTV', 'MUBI', 'Sinema'];
+  static String _watchSubtitle(AppLocalizations l10n, WatchlistItem item) =>
+      l10n.textf('added_by', {'name': item.addedBy});
 
   /// Adds a title, or edits [editing] (also its note and this user's rating).
   void _showAddWatchlistDialog(BuildContext context, {WatchlistItem? editing}) {
@@ -34,7 +25,6 @@ class TogetherScreen extends StatelessWidget {
     final titleController = TextEditingController(text: editing?.title ?? '');
     final noteController = TextEditingController(text: editing?.note ?? '');
     String type = editing?.type == 'series' ? 'series' : 'movie';
-    String platform = _platforms.contains(editing?.platform) ? editing!.platform : '';
 
     showDialog(
       context: context,
@@ -53,40 +43,16 @@ class TogetherScreen extends StatelessWidget {
                     decoration: InputDecoration(labelText: l10n.text('watch_title_label')),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: type,
-                          decoration: InputDecoration(labelText: l10n.text('watch_type_label')),
-                          items: [
-                            DropdownMenuItem(value: 'movie', child: Text(l10n.text('watch_type_movie'))),
-                            DropdownMenuItem(value: 'series', child: Text(l10n.text('watch_type_series'))),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) setModalState(() => type = val);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: platform,
-                          decoration: InputDecoration(labelText: l10n.text('watch_platform_label')),
-                          items: [
-                            DropdownMenuItem(value: '', child: Text(l10n.text('platform_none'))),
-                            DropdownMenuItem(value: 'Netflix', child: Text('Netflix')),
-                            DropdownMenuItem(value: 'Prime Video', child: Text('Prime')),
-                            DropdownMenuItem(value: 'BluTV', child: Text('BluTV')),
-                            DropdownMenuItem(value: 'MUBI', child: Text('MUBI')),
-                            DropdownMenuItem(value: 'Sinema', child: Text(l10n.text('platform_cinema'))),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) setModalState(() => platform = val);
-                          },
-                        ),
-                      ),
+                  DropdownButtonFormField<String>(
+                    initialValue: type,
+                    decoration: InputDecoration(labelText: l10n.text('watch_type_label')),
+                    items: [
+                      DropdownMenuItem(value: 'movie', child: Text(l10n.text('watch_type_movie'))),
+                      DropdownMenuItem(value: 'series', child: Text(l10n.text('watch_type_series'))),
                     ],
+                    onChanged: (val) {
+                      if (val != null) setModalState(() => type = val);
+                    },
                   ),
                   const SizedBox(height: 14),
                   TextField(
@@ -133,12 +99,17 @@ class TogetherScreen extends StatelessWidget {
                     together.addWatchlistItem(
                       title,
                       type: type,
-                      platform: platform,
                       note: note,
                       addedBy: appState.currentUser.name,
                     );
                   } else {
-                    together.updateWatchlistItem(editing.id, title: title, type: type, platform: platform, note: note);
+                    together.updateWatchlistItem(
+                      editing.id,
+                      title: title,
+                      type: type,
+                      platform: editing.platform, // no longer chosen; kept as it was
+                      note: note,
+                    );
                   }
                   Navigator.pop(ctx);
                 },

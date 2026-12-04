@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 
+import 'photo_storage.dart';
+
 /// Why pairing with an invite code failed. The UI maps these to localized text.
 enum PairingError {
   notFound,
@@ -332,6 +334,12 @@ class FirestoreCoupleSyncService implements CoupleSyncService {
 
       final partnerId = remaining.first;
       final partnerName = data['user1Id'] == partnerId ? data['user1Name'] : data['user2Name'];
+      // The profile photo file, while this user may still delete in the space.
+      final photos = data['photos'] is Map ? data['photos'] as Map : const {};
+      final photoUrl = photos[uid];
+      if (photoUrl is String && PhotoStorage.isInCouple(photoUrl, coupleId)) {
+        await PhotoStorage.delete([photoUrl]);
+      }
       await _couple(coupleId).update({
         'memberIds': [partnerId],
         'user1Id': partnerId,
@@ -343,6 +351,11 @@ class FirestoreCoupleSyncService implements CoupleSyncService {
         'notifPrefs.$uid': FieldValue.delete(),
         'birthdays.$uid': FieldValue.delete(),
         'nudges.$uid': FieldValue.delete(),
+        'langs.$uid': FieldValue.delete(),
+        'tz.$uid': FieldValue.delete(),
+        'pulseCount.$uid': FieldValue.delete(),
+        // remindedDay is written only by the server; it drops the key of a
+        // member who left (notifyReminders, cleanupDeletedUser).
         // The partner first chooses whether a new partner may see the old content.
         'invitePaused': true,
         'updatedAt': FieldValue.serverTimestamp(),

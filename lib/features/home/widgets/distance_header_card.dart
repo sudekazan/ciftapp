@@ -60,7 +60,7 @@ class DistanceHeaderCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        user.mode.getTitle(appState.currentLanguage),
+                        user.mode.title(l10n),
                         style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),

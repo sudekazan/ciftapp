@@ -629,7 +629,47 @@ function modeChangedBy(before, after) {
   return Array.isArray(after.memberIds) && after.memberIds.includes(by) ? by : null;
 }
 
+/**
+ * Çift belgesinde kişiye ait harita alanları (anahtar = uid). Kişi ayrılınca
+ * ya da hesabını silince kendi anahtarı hepsinden kaldırılır.
+ */
+const MEMBER_KEYED_FIELDS = [
+  'tokens',
+  'photos',
+  'notifPrefs',
+  'birthdays',
+  'nudges',
+  'langs',
+  'tz',
+  'pulseCount',
+  'remindedDay',
+];
+
+/**
+ * Profil fotoğrafı adresinden (indirme URL'si ya da gs://) Storage yolunu
+ * çıkarır. Yalnızca bu çiftin alanındaki bir yol döner, yoksa null.
+ */
+function coupleStoragePath(url, coupleId) {
+  if (typeof url !== 'string' || !coupleId) return null;
+  let path = null;
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'gs:') {
+      path = decodeURIComponent(u.pathname.replace(/^\//, ''));
+    } else {
+      const m = u.pathname.match(/\/o\/([^/]+)$/);
+      if (m) path = decodeURIComponent(m[1]);
+    }
+  } catch (_) {
+    return null;
+  }
+  if (!path || path.includes('..')) return null;
+  return path.startsWith(`couples/${coupleId}/`) ? path : null;
+}
+
 module.exports = {
+  MEMBER_KEYED_FIELDS,
+  coupleStoragePath,
   sealingFor,
   unsealingFor,
   LIFETIME_MS,

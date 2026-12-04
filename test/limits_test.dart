@@ -32,6 +32,17 @@ void main() {
     expect(Limits.questionArchiveDays(premium: true), greaterThan(Limits.questionArchiveDays(premium: false)));
   });
 
+  test('Remote Config value that is not a number keeps the default, 0 stays valid', () {
+    expect(Limits.parseLimit('25', 20), 25);
+    expect(Limits.parseLimit(' 7 ', 20), 7);
+    expect(Limits.parseLimit('0', 1), 0);
+    expect(Limits.parseLimit('30.0', 20), 30);
+    expect(Limits.parseLimit('yirmi', 20), 20);
+    expect(Limits.parseLimit('', 20), 20);
+    expect(Limits.parseLimit('2.5', 3), 3);
+    expect(Limits.parseLimit('-1', 5), 5);
+  });
+
   test('daily pulses stop at the free limit and survive a restart', () async {
     AppStateProvider build() => AppStateProvider(
           sync: FakeCoupleSyncService(),

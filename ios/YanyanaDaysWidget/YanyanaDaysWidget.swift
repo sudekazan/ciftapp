@@ -136,12 +136,19 @@ struct YanyanaDaysWidgetView: View {
 struct YanyanaDaysWidget: Widget {
     let kind: String = "YanyanaDaysWidget"
 
+    /// Widget gallery text: Turkish on a Turkish phone, English otherwise.
+    private static var galleryDescription: String {
+        Locale.preferredLanguages.first?.hasPrefix("tr") == true
+            ? "Birlikte geçirdiğiniz günleri ve buluşmaya kalan süreyi gösterir."
+            : "Shows your days together and the time left until you meet."
+    }
+
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DaysProvider()) { entry in
             YanyanaDaysWidgetView(entry: entry)
         }
         .configurationDisplayName("Yanyana")
-        .description("Birlikte geçirdiğiniz günleri ve buluşmaya kalan süreyi gösterir.")
+        .description(Self.galleryDescription)
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

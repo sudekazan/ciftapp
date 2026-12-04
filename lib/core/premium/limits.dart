@@ -10,6 +10,8 @@ class Limits {
   Limits._();
 
   static int freeMemories = 20;
+  // Do not change these two in Remote Config: firestore.rules has the same
+  // numbers (3 / 20) and would reject the extra photos. Update the rules first.
   static int freePhotosPerMemory = 3;
   static int premiumPhotosPerMemory = 20;
   static int freeDailyPulses = 5;
@@ -42,11 +44,7 @@ class Limits {
       ));
       await rc.setDefaults(_defaults);
       await rc.fetchAndActivate();
-      // 0 is a valid value (e.g. no free capsules); negative means "not set".
-      int read(String key, int fallback) {
-        final value = rc.getInt(key);
-        return value >= 0 ? value : fallback;
-      }
+      int read(String key, int fallback) => parseLimit(rc.getValue(key).asString(), fallback);
 
       freeMemories = read('free_memories', freeMemories);
       freePhotosPerMemory = read('free_photos_per_memory', freePhotosPerMemory);
@@ -59,6 +57,19 @@ class Limits {
       debugPrint('Limits: Remote Config unavailable, using defaults: $e');
     }
   }
+
+  /// Reads a Remote Config value as a limit. 0 is valid (e.g. no free
+  /// capsules); text that is not a whole number (`getInt` would turn it into
+  /// 0) or a negative number keeps [fallback].
+  @visibleForTesting
+  static int parseLimit(String raw, int fallback) {
+    final text = raw.trim();
+    final value = int.tryParse(text) ?? _wholeNumber(double.tryParse(text));
+    return value != null && value >= 0 ? value : fallback;
+  }
+
+  static int? _wholeNumber(double? value) =>
+      value != null && value.isFinite && value == value.truncateToDouble() ? value.toInt() : null;
 
   static bool canAddMemory({required int count, required bool premium}) =>
       premium || count < freeMemories;

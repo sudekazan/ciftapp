@@ -325,3 +325,23 @@ test('time capsules: locked text is sealed, opened only when due', () => {
   assert.equal(h.unsealingFor({ content: 'x', unlockAtMs: now + 1 }, now), null);
   assert.deepEqual(h.unsealingFor({ content: 'x', unlockAtMs: now }, now), { content: 'x', sealed: false });
 });
+
+test('MEMBER_KEYED_FIELDS covers every per-member map', () => {
+  for (const field of ['tokens', 'photos', 'notifPrefs', 'birthdays', 'nudges', 'langs', 'tz', 'pulseCount', 'remindedDay']) {
+    assert.ok(h.MEMBER_KEYED_FIELDS.includes(field), field);
+  }
+});
+
+test('coupleStoragePath reads only paths inside the couple space', () => {
+  const url =
+    'https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/o/couples%2Fc1%2Favatars%2Fa.jpg?alt=media&token=t';
+  assert.equal(h.coupleStoragePath(url, 'c1'), 'couples/c1/avatars/a.jpg');
+  assert.equal(h.coupleStoragePath('gs://demo.appspot.com/couples/c1/avatars/a.jpg', 'c1'), 'couples/c1/avatars/a.jpg');
+  assert.equal(h.coupleStoragePath(url, 'c2'), null);
+  assert.equal(
+    h.coupleStoragePath('https://firebasestorage.googleapis.com/v0/b/x/o/couples%2Fc1%2F..%2Fc2%2Fa.jpg', 'c1'),
+    null,
+  );
+  assert.equal(h.coupleStoragePath('not a url', 'c1'), null);
+  assert.equal(h.coupleStoragePath(null, 'c1'), null);
+});

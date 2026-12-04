@@ -87,7 +87,7 @@ class ModeSwitchSheet extends StatelessWidget {
       nav.pop();
       return;
     }
-    final modeName = mode.getTitle(appState.currentLanguage);
+    final modeName = mode.title(l10n);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

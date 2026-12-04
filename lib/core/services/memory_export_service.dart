@@ -104,7 +104,7 @@ class MemoryExportService {
             if (memory.tags.isNotEmpty) ...[
               pw.SizedBox(height: 8),
               pw.Text(memory.tags.map((t) => '#$t').join('  '),
-                  style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600)),
+                  style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey600)),
             ],
           ],
         ),

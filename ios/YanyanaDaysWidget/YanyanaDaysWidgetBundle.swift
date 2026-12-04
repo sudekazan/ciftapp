@@ -10,9 +10,7 @@ import SwiftUI
 
 @main
 struct YanyanaDaysWidgetBundle: WidgetBundle {
-    // Control and Live Activity widgets are Xcode's template defaults, not
-    // part of the v1 scope (just the day counter) — left unreferenced here
-    // rather than deleted, so the extra template files still compile.
+    // Only the day counter; Xcode's Control and Live Activity templates were removed.
     var body: some Widget {
         YanyanaDaysWidget()
     }

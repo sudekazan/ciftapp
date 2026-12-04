@@ -429,6 +429,10 @@ async function remindCouple(doc, now) {
   ).docs.map((d) => ({ id: d.id, ...d.data() }));
   const birthdays = couple.birthdays || {};
   const updates = {};
+  // Ayrılan partnerin kaydı (istemci bu alana yazamaz, burada temizlenir).
+  for (const key of Object.keys(reminded)) {
+    if (!members.includes(key)) updates[`remindedDay.${key}`] = FieldValue.delete();
+  }
   for (const { uid, day } of due) {
     const lang = h.langOf(couple, uid);
     const messages = [];
@@ -569,20 +573,28 @@ exports.cleanupDeletedUser = functionsV1
           .catch((e) => logger.warn('storage cleanup failed', e));
       } else {
         const partner = remaining[0];
-        await doc.ref.update({
+        const update = {
           memberIds: [partner],
           user1Id: partner,
           user1Name: h.nameOf(couple, partner),
           user2Id: null,
           user2Name: null,
-          [`tokens.${uid}`]: FieldValue.delete(),
-          [`photos.${uid}`]: FieldValue.delete(),
-          [`notifPrefs.${uid}`]: FieldValue.delete(),
-          [`birthdays.${uid}`]: FieldValue.delete(),
-          [`nudges.${uid}`]: FieldValue.delete(),
           // Kalan kişi eski içerik için karar verene kadar yeni partner katılamaz.
           invitePaused: true,
-        });
+        };
+        for (const field of h.MEMBER_KEYED_FIELDS) {
+          update[`${field}.${uid}`] = FieldValue.delete();
+        }
+        await doc.ref.update(update);
+        // Silinen kişinin profil fotoğrafı dosyası.
+        const photoPath = h.coupleStoragePath((couple.photos || {})[uid], doc.id);
+        if (photoPath) {
+          await getStorage()
+            .bucket()
+            .file(photoPath)
+            .delete({ ignoreNotFound: true })
+            .catch((e) => logger.warn('profile photo cleanup failed', e));
+        }
         // Silinen kullanıcının cevapları yeni bir partnere görünmesin.
         for (const collection of ['answers', 'quiz', 'whoMore', 'reactions']) {
           const answers = await doc.ref.collection(collection).get();

@@ -42,6 +42,7 @@ class AppColors {
   static const Color secondaryText = Color(0xFF5E35B1);
   static const Color accentTealText = Color(0xFF00796B);
   static const Color accentTealTextDark = Color(0xFF4DB6AC);
+  static const Color accentGoldText = Color(0xFF945F00); // 5.0:1 on the gold-tinted chip
 
   static bool _isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 
@@ -53,6 +54,9 @@ class AppColors {
 
   /// Small teal text.
   static Color accentTealTextOf(BuildContext context) => _isDark(context) ? accentTealTextDark : accentTealText;
+
+  /// Small gold text: a dark gold on light, the accent itself on dark (6.3:1).
+  static Color accentGoldTextOf(BuildContext context) => _isDark(context) ? accentGold : accentGoldText;
 
   // Gradients
   static const LinearGradient primaryGradient = LinearGradient(

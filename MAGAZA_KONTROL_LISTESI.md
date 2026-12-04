@@ -40,6 +40,12 @@ gizli anahtarlar, App Check, Apple/Google girişi) için `README.md` > "Yayın �
       Bu sürümün altındakiler güncellemeden devam edemez.
 - Değer mağazada sürüm yayında olmadan değiştirilmez; yoksa kullanıcı mağazada güncelleme bulamaz.
 
+## Firebase Remote Config (sınırlar)
+- `free_photos_per_memory` (3) ve `premium_photos_per_memory` (20) Remote Config'te **değiştirilmez**:
+  aynı sayılar `firestore.rules` içinde sabit yazılı. Değişirse uygulama izin verir, kural reddeder.
+  Gerekirse önce kuralları güncelle, `security-tests` çalıştır, kuralları yayınla; sonra Remote Config'i değiştir.
+- Sınır anahtarları sayı (Number) olarak girilir. Sayıya çevrilemeyen değer girilirse uygulama varsayılanı kullanır.
+
 ## Beyan tablosu (App Privacy / Data safety)
 
 | Veri | Toplanıyor | Kullanıcıyla ilişkili | Amaç | Paylaşım (3. taraf) |

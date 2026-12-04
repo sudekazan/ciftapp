@@ -80,7 +80,9 @@ class DailyQuestionPreviewCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: question.isRevealed ? AppColors.accentTealTextOf(context) : AppColors.accentGold,
+                          color: question.isRevealed
+                              ? AppColors.accentTealTextOf(context)
+                              : AppColors.accentGoldTextOf(context),
                         ),
                       ),
                     ),

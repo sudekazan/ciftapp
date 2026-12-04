@@ -439,7 +439,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                     color: AppColors.primary,
                   ),
                   title: Text(l10n.text('change_mode')),
-                  subtitle: Text(user.mode.getTitle(appState.currentLanguage)),
+                  subtitle: Text(user.mode.title(l10n)),
                   trailing: const Icon(Icons.swap_horiz_rounded),
                   onTap: () {
                     showModalBottomSheet(

@@ -339,7 +339,11 @@ class _PaywallScreenState extends State<PaywallScreen> {
               const SizedBox(height: 6),
             ],
             Text(
-              l10n.text(defaultTargetPlatform == TargetPlatform.android ? 'auto_renew_info_android' : 'auto_renew_info_ios'),
+              l10n.text(_selectedPlan == _Plan.lifetime
+                  ? 'lifetime_no_renew_info'
+                  : defaultTargetPlatform == TargetPlatform.android
+                      ? 'auto_renew_info_android'
+                      : 'auto_renew_info_ios'),
               style: TextStyle(fontSize: 11, color: secondaryText, height: 1.4),
               textAlign: TextAlign.center,
             ),

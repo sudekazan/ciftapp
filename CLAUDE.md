@@ -27,7 +27,7 @@ cd security-tests && npm test   # emülatör, JDK 21+
 
 # Kurallar
 - `premiumUntil` alanlarını yalnızca sunucu yazar; istemciden yazdırma.
-- `firestore.rules` ya da `storage.rules` değişirse `security-tests` çalıştır.
+- `firestore.rules` ya da `storage.rules` değişirse `security-tests` çalıştırmak gerekir; emülatör bilgisayarı yavaşlattığı için önce Sude'ye sor.
 - Commit mesajları Türkçe, kısa ve anlaşılır olsun. Başına `fix:`, `duzeltme:`, `ozellik:` gibi ön ek konmaz. Örnek: `Küçük yazıları 11 pt'ye çıkar`
 
 # Son kararlar
@@ -50,3 +50,8 @@ cd security-tests && npm test   # emülatör, JDK 21+
 - 2026-11-27: Anı sayısı ve aylık kapsül limiti yalnızca uygulamada kontrol edilir; anı başına foto sınırı kurallarda da var.
 - 2026-11-28: Her açılışta güncelleme kontrolü; sürümler Remote Config'te (`latest_version_ios/android` "Sonra" denebilir, `min_version_ios/android` zorunlu). Yayından sonra elle güncellenir.
 - 2026-11-28: Puan isteği ilk kez 3. anıdan sonra, sonra açılışta en az 7 gün arayla; puan verildiğini sistem söylemediği için mağaza kotaları durdurur.
+- 2026-12-04: Ömür boyu plan seçiliyken "otomatik yenilenir" yerine tek seferlik ödeme metni çıkar; şartlar sayfası da ömür boyu satın almayı anlatır.
+- 2026-12-04: Ayrılan ya da hesabını silen kişinin çift belgesindeki kişisel anahtarları ve profil fotoğrafı dosyası silinir (`MEMBER_KEYED_FIELDS`).
+- 2026-12-04: Anı başına foto sınırı (3/20) Remote Config'te değiştirilmez; aynı sayılar `firestore.rules` içinde sabit.
+- 2026-12-04: Film/dizi listesinde platform seçilmez ve gösterilmez.
+- 2026-12-04: Emülatörlü test yazılmaz; emülatör gerektiren komutlar sorulmadan çalıştırılmaz.
