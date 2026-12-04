@@ -19,7 +19,8 @@ class ReactionBar extends StatelessWidget {
 
   const ReactionBar({super.key, required this.target, required this.id, this.readOnly = false});
 
-  static const _emojiNames = {
+  /// Erişilebilirlik adları (ekran okuyucu) için çeviri anahtarları.
+  static const emojiNames = {
     '❤️': 'reaction_heart',
     '😂': 'reaction_laugh',
     '🥹': 'reaction_moved',
@@ -63,7 +64,7 @@ class ReactionBar extends StatelessWidget {
               Semantics(
                 button: true,
                 selected: mine?.emoji == emoji,
-                label: l10n.text(_emojiNames[emoji]!),
+                label: l10n.text(emojiNames[emoji]!),
                 excludeSemantics: true,
                 child: InkWell(
                   key: Key('reaction_$emoji'),
@@ -91,7 +92,7 @@ class ReactionBar extends StatelessWidget {
               ),
             TextButton.icon(
               key: const Key('reaction_comment'),
-              onPressed: () => _editComment(context, reactions, mine?.comment),
+              onPressed: () => editComment(context, reactions, target, id, mine?.comment),
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
               label: Text(l10n.text(mine?.comment == null ? 'reaction_comment_add' : 'reaction_comment_edit')),
             ),
@@ -108,7 +109,14 @@ class ReactionBar extends StatelessWidget {
     );
   }
 
-  Future<void> _editComment(BuildContext context, ReactionsProvider reactions, String? current) async {
+  /// Yorum yazma / düzenleme / kaldırma penceresi.
+  static Future<void> editComment(
+    BuildContext context,
+    ReactionsProvider reactions,
+    ReactionTarget target,
+    String id,
+    String? current,
+  ) async {
     final l10n = AppLocalizations.of(context);
     final controller = TextEditingController(text: current ?? '');
     final result = await showDialog<String>(
