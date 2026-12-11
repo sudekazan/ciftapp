@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/localization/content_labels.dart';
 import '../../../core/models/memory_item.dart';
@@ -152,7 +153,7 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: AppTheme.dialogButtonStyle(backgroundColor: Colors.redAccent),
             onPressed: () {
               Provider.of<MemoriesProvider>(context, listen: false).deleteMemory(widget.memory.id);
               Navigator.pop(ctx); // Close dialog

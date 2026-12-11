@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../constants/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../localization/app_localizations.dart';
 import '../providers/app_state_provider.dart';
 import '../providers/reactions_provider.dart';
@@ -151,6 +152,7 @@ class ReactionBar extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.text('cancel'))),
           ElevatedButton(
+            style: AppTheme.dialogButtonStyle(),
             onPressed: () => Navigator.pop(ctx, controller.text),
             child: Text(l10n.text('reaction_comment_save')),
           ),

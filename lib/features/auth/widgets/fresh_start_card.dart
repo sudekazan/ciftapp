@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers/app_state_provider.dart';
 
@@ -32,7 +33,7 @@ class _FreshStartCardState extends State<FreshStartCard> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.text('cancel'))),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+              style: AppTheme.dialogButtonStyle(backgroundColor: Colors.redAccent),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.text('fresh_start_confirm_btn')),
             ),

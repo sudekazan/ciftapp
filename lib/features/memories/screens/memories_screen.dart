@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/localization/content_labels.dart';
 import '../../../core/models/notification_prefs.dart';
@@ -112,6 +113,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
+                style: AppTheme.dialogButtonStyle(),
                 onPressed: () {
                   if (titleTrController.text.trim().isNotEmpty) {
                     Provider.of<MemoriesProvider>(context, listen: false).addCountdown(

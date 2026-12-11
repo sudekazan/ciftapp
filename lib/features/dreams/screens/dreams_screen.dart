@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/bucket_list_item.dart';
 import '../../../core/models/love_note_item.dart';
@@ -50,7 +51,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t.text('cancel'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: AppTheme.dialogButtonStyle(backgroundColor: Colors.redAccent),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_t.text('delete')),
           ),
@@ -186,6 +187,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
+                style: AppTheme.dialogButtonStyle(),
                 onPressed: () {
                   final title = titleController.text.trim();
                   if (title.isNotEmpty) {
@@ -360,6 +362,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
+                style: AppTheme.dialogButtonStyle(),
                 onPressed: () async {
                   final title = titleController.text.trim();
                   final content = contentController.text.trim();

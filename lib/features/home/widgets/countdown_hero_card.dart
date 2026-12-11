@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/providers/app_state_provider.dart';
@@ -171,6 +172,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
+                style: AppTheme.dialogButtonStyle(),
                 onPressed: () async {
                   await appState.updateReunion(
                     date: selectedDate,

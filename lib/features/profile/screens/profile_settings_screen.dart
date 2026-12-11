@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/app_links.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/relationship_mode.dart';
@@ -51,6 +52,7 @@ class ProfileSettingsScreen extends StatelessWidget {
             child: Text(l10n.text('cancel')),
           ),
           ElevatedButton(
+            style: AppTheme.dialogButtonStyle(),
             onPressed: () {
               final newName = controller.text.trim();
               if (newName.isNotEmpty) {
@@ -146,7 +148,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                     child: Text(l10n.text('cancel')),
                   ),
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                    style: AppTheme.dialogButtonStyle(backgroundColor: Colors.redAccent),
                     onPressed: () async {
                       setDialogState(() => isDeleting = true);
                       final nav = Navigator.of(context);
@@ -225,7 +227,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                     child: Text(l10n.text('cancel')),
                   ),
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                    style: AppTheme.dialogButtonStyle(backgroundColor: Colors.redAccent),
                     onPressed: () async {
                       setDialogState(() => isWorking = true);
                       final messenger = ScaffoldMessenger.of(context);

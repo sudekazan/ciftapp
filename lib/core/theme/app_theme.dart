@@ -3,6 +3,15 @@ import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 class AppTheme {
+  /// Filled buttons are full width in the theme. Next to "Vazgeç" in a
+  /// dialog that pushed them onto a row of their own; this sizes the button
+  /// to its label so both stay side by side.
+  static ButtonStyle dialogButtonStyle({Color? backgroundColor}) => ElevatedButton.styleFrom(
+        backgroundColor: backgroundColor,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+      );
+
   static ThemeData get lightTheme {
     final baseTextTheme = GoogleFonts.plusJakartaSansTextTheme();
 

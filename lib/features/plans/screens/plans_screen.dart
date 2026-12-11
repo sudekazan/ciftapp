@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/plans_provider.dart';
@@ -139,6 +140,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
+                style: AppTheme.dialogButtonStyle(),
                 onPressed: () {
                   if (titleController.text.trim().isNotEmpty) {
                     final day = DateUtils.dateOnly(selectedDate);
@@ -228,6 +230,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
+                style: AppTheme.dialogButtonStyle(),
                 onPressed: () {
                   if (titleController.text.trim().isNotEmpty) {
                     Provider.of<PlansProvider>(
@@ -287,6 +290,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
+                style: AppTheme.dialogButtonStyle(),
                 onPressed: () {
                   if (nameController.text.trim().isNotEmpty) {
                     final appState = Provider.of<AppStateProvider>(context, listen: false);
@@ -695,7 +699,11 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
           content: _QuantityStepper(value: quantity, onChanged: (n) => setModalState(() => quantity = n)),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, quantity), child: Text(_t.text('save'))),
+            ElevatedButton(
+              style: AppTheme.dialogButtonStyle(),
+              onPressed: () => Navigator.pop(ctx, quantity),
+              child: Text(_t.text('save')),
+            ),
           ],
         ),
       ),

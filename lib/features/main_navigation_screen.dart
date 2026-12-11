@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/app_colors.dart';
+import '../core/theme/app_theme.dart';
 import '../core/constants/app_links.dart';
 import '../core/localization/app_localizations.dart';
 import '../core/premium/premium_gate.dart';
@@ -224,6 +225,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
                 child: Text(l10n.text('update_later')),
               ),
             ElevatedButton(
+              // Alone (required update) it stays full width.
+              style: required ? null : AppTheme.dialogButtonStyle(),
               onPressed: () {
                 // A required update keeps the dialog open behind the store.
                 if (!required) Navigator.pop(ctx);

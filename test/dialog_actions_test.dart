@@ -1,4 +1,5 @@
 import 'package:ciftapp/core/providers/reactions_provider.dart';
+import 'package:ciftapp/core/theme/app_theme.dart';
 import 'package:ciftapp/core/widgets/reaction_bar.dart';
 import 'package:ciftapp/features/home/widgets/countdown_hero_card.dart';
 import 'package:ciftapp/main.dart';
@@ -8,12 +9,18 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fakes/app_font.dart';
 import 'fakes/fake_couple_data_store.dart';
 
 /// With a "remove" button among the actions, three buttons did not fit in one
-/// row on a phone and the dialog stacked them. Cancel and save stay side by side.
+/// row on a phone and the dialog stacked them. The theme also made the filled
+/// save button full width, which stacked it too. With the app theme and font
+/// cancel and save stay side by side.
 void main() {
-  setUpAll(() => initializeDateFormatting('tr'));
+  setUpAll(() async {
+    await initializeDateFormatting('tr');
+    await loadAppFont();
+  });
 
   void phoneSize(WidgetTester tester) {
     tester.view.physicalSize = const Size(1170, 2532);
@@ -39,7 +46,10 @@ void main() {
     });
     await tester.pumpWidget(MultiProvider(
       providers: appProviders(),
-      child: const MaterialApp(home: Scaffold(body: SingleChildScrollView(child: CountdownHeroCard()))),
+      child: MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(body: SingleChildScrollView(child: CountdownHeroCard())),
+      ),
     ));
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -59,6 +69,7 @@ void main() {
     await tester.pumpWidget(MultiProvider(
       providers: appProviders(),
       child: MaterialApp(
+        theme: AppTheme.lightTheme,
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => ReactionBar.editComment(context, reactions, ReactionTarget.answer, 'q1', 'Kesinlikle'),

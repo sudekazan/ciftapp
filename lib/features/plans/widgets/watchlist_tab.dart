@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/constants/text_limits.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/daily_question.dart';
@@ -85,6 +86,7 @@ class WatchlistTab extends StatelessWidget {
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.text('cancel'))),
               ElevatedButton(
+                style: AppTheme.dialogButtonStyle(),
                 onPressed: () {
                   final title = titleController.text.trim();
                   if (title.isEmpty) return;
