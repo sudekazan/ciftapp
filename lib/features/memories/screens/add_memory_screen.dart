@@ -13,6 +13,7 @@ import '../../../core/providers/memories_provider.dart';
 import '../../../core/services/photo_storage.dart';
 import '../../../core/services/review_service.dart';
 import '../../../core/constants/text_limits.dart';
+import '../widgets/memory_photo_viewer.dart';
 
 /// Opens the "new memory" screen after the free-plan limit check, optionally
 /// pre-filled (a finished dream, a reunion that just happened).
@@ -367,14 +368,21 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
                       margin: const EdgeInsets.only(left: 10),
                       child: Stack(
                         children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(20),
-                              image: DecorationImage(
-                                image: url.startsWith('http')
-                                    ? NetworkImage(url) as ImageProvider
-                                    : FileImage(File(url)),
-                                fit: BoxFit.cover,
+                          Semantics(
+                            button: true,
+                            label: _t.text('photo_view_full'),
+                            child: GestureDetector(
+                              onTap: () => openMemoryPhotoViewer(context, _selectedImageUrls, initialIndex: index),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  image: DecorationImage(
+                                    image: url.startsWith('http')
+                                        ? NetworkImage(url) as ImageProvider
+                                        : FileImage(File(url)),
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
                               ),
                             ),
                           ),

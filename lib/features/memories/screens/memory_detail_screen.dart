@@ -17,6 +17,7 @@ import '../../../core/providers/reactions_provider.dart';
 import '../../../core/widgets/reaction_bar.dart';
 import '../widgets/memory_share_card.dart';
 import '../widgets/memory_photo.dart';
+import '../widgets/memory_photo_viewer.dart';
 import 'add_memory_screen.dart';
 
 class MemoryDetailScreen extends StatefulWidget {
@@ -38,6 +39,12 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
+  }
+
+  Future<void> _openPhotoViewer(List<String> photos, int index) async {
+    final last = await openMemoryPhotoViewer(context, photos, initialIndex: index);
+    if (!mounted || last == null || last == _currentPhotoIndex) return;
+    if (_pageController.hasClients) _pageController.jumpToPage(last);
   }
 
   @override
@@ -229,7 +236,14 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
                           onPageChanged: (i) => setState(() => _currentPhotoIndex = i),
                           itemBuilder: (context, index) {
                             final url = photos[index];
-                            return MemoryPhoto(url, showPendingBadge: true);
+                            return Semantics(
+                              button: true,
+                              label: _t.text('photo_view_full'),
+                              child: GestureDetector(
+                                onTap: () => _openPhotoViewer(photos, index),
+                                child: MemoryPhoto(url, showPendingBadge: true),
+                              ),
+                            );
                           },
                         ),
                         // Dark gradient overlay on bottom
