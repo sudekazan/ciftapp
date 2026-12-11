@@ -134,7 +134,7 @@ async function sendToMember(couple, uid, payload, data = {}, collapseId = null) 
   const token = couple.tokens && couple.tokens[uid];
   if (!token) return;
   // Kapattığı bildirim türü ya da kendi saatiyle sessiz saat: gönderme.
-  if (!h.shouldNotify(couple, uid, data.type)) return;
+  if (!h.shouldNotify(couple, uid, data.type, Date.now(), { ignoreQuiet: h.ignoresQuietHours(data) })) return;
   try {
     await getMessaging().send({
       token,
@@ -183,7 +183,7 @@ exports.onCoupleWritten = onDocumentWritten('couples/{coupleId}', async (event) 
         after,
         partner,
         h.message(h.langOf(after, partner), h.pulseMessageKey(pulse)),
-        { type: 'thinking_of_you' },
+        { type: 'thinking_of_you', kind: pulse.kind || 'heart' },
         `${event.params.coupleId}-thinking`,
       );
     }

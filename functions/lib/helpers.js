@@ -516,12 +516,27 @@ function isQuietHour(hour, prefs) {
   return s < e ? hour >= s && hour < e : hour >= s || hour < e;
 }
 
-/** Üyeye bu türde push gidebilir mi (kapattığı tür ya da kendi saatinde sessiz saat değilse). */
-function shouldNotify(couple, uid, type, now = Date.now()) {
+/**
+ * Sessiz saatte de giden hazır sinyaller: günaydın ve iyi geceler en çok tam
+ * bu saatlerde gönderilir. Tür kapatıldıysa yine gönderilmez.
+ */
+const QUIET_EXEMPT_PULSES = ['morning', 'night'];
+
+/** Push verisi sessiz saatten muaf bir sinyal mi? */
+function ignoresQuietHours(data) {
+  return !!data && data.type === 'thinking_of_you' && QUIET_EXEMPT_PULSES.includes(data.kind);
+}
+
+/**
+ * Üyeye bu türde push gidebilir mi (kapattığı tür ya da kendi saatinde sessiz
+ * saat değilse). [ignoreQuiet]: sessiz saat kontrol edilmez.
+ */
+function shouldNotify(couple, uid, type, now = Date.now(), { ignoreQuiet = false } = {}) {
   const prefs = notifPrefsOf(couple, uid);
   const category = TYPE_CATEGORY[type];
   if (category && prefs.off.includes(category)) return false;
   if (OPT_IN_CATEGORIES.includes(category) && !prefs.on.includes(category)) return false;
+  if (ignoreQuiet) return true;
   return !isQuietHour(localNow(couple, uid, now).hour, prefs);
 }
 
@@ -711,6 +726,7 @@ module.exports = {
   birthdayReminderFor,
   modeChangedBy,
   pulseMessageKey,
+  ignoresQuietHours,
   newNudges,
   REACTION_EMOJIS,
   reactionTarget,

@@ -266,6 +266,20 @@ test('ready-made signals pick their own message, unknown kinds fall back to the 
   assert.match(h.message('tr', 'pulseNight').title, /Sevgilinden/);
 });
 
+test('good morning / good night pulses ignore quiet hours but not a turned-off category', () => {
+  assert.equal(h.ignoresQuietHours({ type: 'thinking_of_you', kind: 'morning' }), true);
+  assert.equal(h.ignoresQuietHours({ type: 'thinking_of_you', kind: 'night' }), true);
+  assert.equal(h.ignoresQuietHours({ type: 'thinking_of_you', kind: 'heart' }), false);
+  assert.equal(h.ignoresQuietHours({ type: 'thinking_of_you', kind: 'hug' }), false);
+  assert.equal(h.ignoresQuietHours({ type: 'memory', kind: 'night' }), false);
+
+  const night = Date.UTC(2026, 10, 16, 23, 30); // varsayılan sessiz saat (UTC)
+  assert.equal(h.shouldNotify({}, 'a', 'thinking_of_you', night), false);
+  assert.equal(h.shouldNotify({}, 'a', 'thinking_of_you', night, { ignoreQuiet: true }), true);
+  const off = { notifPrefs: { a: { off: ['pulse'] } } };
+  assert.equal(h.shouldNotify(off, 'a', 'thinking_of_you', night, { ignoreQuiet: true }), false);
+});
+
 test('nudges are pushed once per member and UTC day', () => {
   const now = Date.UTC(2026, 10, 27, 12);
   const base = { memberIds: ['a', 'b'] };

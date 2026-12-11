@@ -39,9 +39,10 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
     super.dispose();
   }
 
+  /// Partnerin saatiyle gece mi (sunucudaki varsayılan sessiz saat: 23:00–08:00).
   static bool _isNightFor(int utcOffsetMinutes) {
     final hour = DateTime.now().toUtc().add(Duration(minutes: utcOffsetMinutes)).hour;
-    return hour >= 23 || hour < 7;
+    return hour >= 23 || hour < 8;
   }
 
   Future<void> _onTapHeart() => _send(PulseKind.heart);
@@ -108,9 +109,15 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
         : '${l10n.textf('pulse_kind_received_${kind.id}', {'name': partnerName})} ${kind.emoji}';
   }
 
+  /// Günaydın ve iyi geceler aynı sinyalle cevaplanır; diğerlerine kalp gider.
+  static PulseKind _replyKindFor(PulseKind kind) =>
+      kind == PulseKind.morning || kind == PulseKind.night ? kind : PulseKind.heart;
+
   void _showReceivedThinkingOfYouDialog(BuildContext context, String partnerName, PulseKind kind) {
     final l10n = AppLocalizations.of(context);
     final isHeart = kind == PulseKind.heart;
+    final replyKind = _replyKindFor(kind);
+    final sameKindReply = replyKind != PulseKind.heart;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -134,18 +141,28 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
             ),
             const SizedBox(height: 8),
             Text(
-              l10n.textf(isHeart ? 'pulse_received_body' : 'pulse_kind_received_body', {'name': partnerName}),
+              l10n.textf(
+                isHeart
+                    ? 'pulse_received_body'
+                    : sameKindReply
+                    ? 'pulse_kind_received_body_${kind.id}'
+                    : 'pulse_kind_received_body',
+                {'name': partnerName},
+              ),
               style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textSecondaryOf(context)),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
+              key: const Key('pulse_reply'),
               onPressed: () {
                 Navigator.pop(ctx);
-                _onTapHeart();
+                _send(replyKind);
               },
-              icon: const Icon(Icons.favorite_rounded, size: 18),
-              label: Text(AppLocalizations.of(context).text('pulse_reply')),
+              icon: sameKindReply
+                  ? Text(replyKind.emoji, style: const TextStyle(fontSize: 16, height: 1))
+                  : const Icon(Icons.favorite_rounded, size: 18),
+              label: Text(l10n.text(sameKindReply ? 'pulse_reply_${replyKind.id}' : 'pulse_reply')),
             ),
           ],
         ),
@@ -280,7 +297,8 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
                 for (final kind in PulseKind.quick)
                   ActionChip(
                     key: Key('pulse_${kind.id}'),
-                    avatar: Text(kind.emoji, style: const TextStyle(fontSize: 16)),
+                    // Chip avatarı sıkı bir kareye koyar; ortalanmazsa emoji sol üste kayar.
+                    avatar: Center(child: Text(kind.emoji, style: const TextStyle(fontSize: 16, height: 1))),
                     label: Text(l10n.text(kind.labelKey)),
                     onPressed: () => _send(kind),
                   ),
@@ -301,9 +319,13 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
             const SizedBox(height: 10),
           ],
 
-          // Status indicator
-          if (user.lastThinkingOfYou != null)
-            Container(
+          // Son sinyal: yeri baştan ayrılır, ilk gönderimde kart uzayıp alttakileri itmesin.
+          Visibility(
+            visible: user.lastThinkingOfYou != null,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: isDark ? AppColors.darkSurface : AppColors.primarySoft,
@@ -316,7 +338,11 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      _statusText(l10n, appState, user.partnerName ?? l10n.text('partner')),
+                      user.lastThinkingOfYou == null
+                          ? ' '
+                          : _statusText(l10n, appState, user.partnerName ?? l10n.text('partner')),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontSize: 12,
                         color: AppColors.primary,
@@ -327,6 +353,7 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
                 ],
               ),
             ),
+          ),
         ],
       ),
     );
