@@ -10,6 +10,7 @@ import '../../../core/widgets/undo_snackbar.dart';
 import '../../../core/models/plan_item.dart';
 import '../../../core/constants/text_limits.dart';
 import '../widgets/watchlist_tab.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
@@ -137,7 +138,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 ],
               ),
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
@@ -156,7 +157,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 },
                 child: Text(_t.text('save')),
               ),
-            ],
+            ]),
           );
         },
       ),
@@ -227,7 +228,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 ),
               ],
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
@@ -242,7 +243,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 },
                 child: Text(_t.text('add')),
               ),
-            ],
+            ]),
           );
         },
       ),
@@ -287,7 +288,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 _QuantityStepper(value: quantity, onChanged: (n) => setModalState(() => quantity = n)),
               ],
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
@@ -305,7 +306,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                 },
                 child: Text(_t.text('add')),
               ),
-            ],
+            ]),
           );
         },
       ),
@@ -697,14 +698,14 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
         builder: (context, setModalState) => AlertDialog(
           title: Text(item.name),
           content: _QuantityStepper(value: quantity, onChanged: (n) => setModalState(() => quantity = n)),
-          actions: [
+          actions: dialogActions([
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
             ElevatedButton(
               style: AppTheme.dialogButtonStyle(),
               onPressed: () => Navigator.pop(ctx, quantity),
               child: Text(_t.text('save')),
             ),
-          ],
+          ]),
         ),
       ),
     );

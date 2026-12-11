@@ -15,6 +15,7 @@ import '../../memories/screens/add_memory_screen.dart';
 import '../../../core/providers/reactions_provider.dart';
 import '../../../core/widgets/reaction_bar.dart';
 import '../../../core/constants/text_limits.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 class DreamsScreen extends StatefulWidget {
   const DreamsScreen({super.key});
@@ -48,14 +49,14 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
       builder: (ctx) => AlertDialog(
         title: Text(_t.text('note_delete_title')),
         content: Text(_t.text('note_delete_body')),
-        actions: [
+        actions: dialogActions([
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t.text('cancel'))),
           ElevatedButton(
             style: AppTheme.dialogButtonStyle(backgroundColor: Colors.redAccent),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_t.text('delete')),
           ),
-        ],
+        ]),
       ),
     );
     if (ok != true || !mounted) return;
@@ -184,7 +185,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 ],
               ),
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
@@ -210,7 +211,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 },
                 child: Text(_t.text(editing == null ? 'dream_add_btn' : 'save')),
               ),
-            ],
+            ]),
           );
         },
       ),
@@ -359,7 +360,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 ],
               ),
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
@@ -391,7 +392,7 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
                 },
                 child: Text(_t.text('note_save_btn')),
               ),
-            ],
+            ]),
           );
         },
       ),

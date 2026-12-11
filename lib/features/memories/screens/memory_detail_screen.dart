@@ -20,6 +20,7 @@ import '../widgets/memory_share_card.dart';
 import '../widgets/memory_photo.dart';
 import '../widgets/memory_photo_viewer.dart';
 import 'add_memory_screen.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 class MemoryDetailScreen extends StatefulWidget {
   final MemoryItem memory;
@@ -150,7 +151,7 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(_t.text('memory_delete_title')),
         content: Text(_t.text('memory_delete_confirm')),
-        actions: [
+        actions: dialogActions([
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
           ElevatedButton(
             style: AppTheme.dialogButtonStyle(backgroundColor: Colors.redAccent),
@@ -161,7 +162,7 @@ class _MemoryDetailScreenState extends State<MemoryDetailScreen> {
             },
             child: Text(_t.text('delete')),
           ),
-        ],
+        ]),
       ),
     );
   }

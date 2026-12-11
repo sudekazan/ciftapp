@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 /// Shown instead of the invite code after the partner left: a new partner
 /// would see everything kept in this space, so the user decides first.
@@ -30,14 +31,14 @@ class _FreshStartCardState extends State<FreshStartCard> {
         builder: (ctx) => AlertDialog(
           title: Text(l10n.text('fresh_start_confirm_title')),
           content: Text(l10n.text('fresh_start_confirm_body')),
-          actions: [
+          actions: dialogActions([
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.text('cancel'))),
             ElevatedButton(
               style: AppTheme.dialogButtonStyle(backgroundColor: Colors.redAccent),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(l10n.text('fresh_start_confirm_btn')),
             ),
-          ],
+          ]),
         ),
       );
       if (ok != true) return;

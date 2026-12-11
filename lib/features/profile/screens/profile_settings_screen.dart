@@ -23,6 +23,7 @@ import '../widgets/notification_settings_tile.dart';
 import '../widgets/profile_avatar.dart';
 import '../../memories/widgets/export_memories.dart';
 import '../../../core/constants/text_limits.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 class ProfileSettingsScreen extends StatelessWidget {
   const ProfileSettingsScreen({super.key});
@@ -46,7 +47,7 @@ class ProfileSettingsScreen extends StatelessWidget {
             prefixIcon: Icon(Icons.person_rounded, color: AppColors.primary),
           ),
         ),
-        actions: [
+        actions: dialogActions([
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(l10n.text('cancel')),
@@ -62,7 +63,7 @@ class ProfileSettingsScreen extends StatelessWidget {
             },
             child: Text(l10n.text('save')),
           ),
-        ],
+        ]),
       ),
     );
   }
@@ -142,7 +143,7 @@ class ProfileSettingsScreen extends StatelessWidget {
               : Text(l10n.text('delete_account_warning')),
           actions: isDeleting
               ? null
-              : [
+              : dialogActions([
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(l10n.text('cancel')),
@@ -187,7 +188,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                     },
                     child: Text(l10n.text('delete_permanently')),
                   ),
-                ],
+                ]),
         ),
       ),
     );
@@ -221,7 +222,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                 ),
           actions: isWorking
               ? null
-              : [
+              : dialogActions([
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(l10n.text('cancel')),
@@ -245,7 +246,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                     },
                     child: Text(l10n.text('unpair_btn')),
                   ),
-                ],
+                ]),
         ),
       ),
     );

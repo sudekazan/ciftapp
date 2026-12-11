@@ -16,6 +16,7 @@ import 'memory_detail_screen.dart';
 import '../widgets/memory_photo.dart';
 import '../widgets/export_memories.dart';
 import '../../../core/constants/text_limits.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 class MemoriesScreen extends StatefulWidget {
   const MemoriesScreen({super.key});
@@ -110,7 +111,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                 ),
               ],
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
@@ -127,7 +128,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                 },
                 child: Text(_t.text('add')),
               ),
-            ],
+            ]),
           );
         },
       ),

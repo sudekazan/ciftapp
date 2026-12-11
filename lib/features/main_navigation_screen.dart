@@ -27,6 +27,7 @@ import 'plans/screens/plans_screen.dart';
 import 'profile/widgets/account_backup_card.dart';
 import 'together/screens/daily_question_detail_screen.dart';
 import 'together/screens/together_screen.dart';
+import '../core/widgets/dialog_actions.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final int initialIndex;
@@ -218,7 +219,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
             l10n.text(required ? 'update_required_body' : 'update_body'),
             textAlign: TextAlign.center,
           ),
-          actions: [
+          actions: dialogActions([
             if (!required)
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
@@ -234,7 +235,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
               },
               child: Text(l10n.text('update_now')),
             ),
-          ],
+          ]),
         ),
       ),
     );

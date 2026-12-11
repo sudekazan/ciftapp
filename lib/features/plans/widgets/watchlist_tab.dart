@@ -10,6 +10,7 @@ import '../../../core/providers/together_provider.dart';
 import '../../../core/widgets/empty_state_card.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../../../core/widgets/undo_snackbar.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 /// Ortak film / dizi listesi: Planlar ekranının dördüncü sekmesi.
 /// Veriler [TogetherProvider] içinde (`couples/{id}/watchlist`).
@@ -83,7 +84,7 @@ class WatchlistTab extends StatelessWidget {
                 ],
               ),
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.text('cancel'))),
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
@@ -113,7 +114,7 @@ class WatchlistTab extends StatelessWidget {
                 },
                 child: Text(l10n.text(editing == null ? 'add' : 'save')),
               ),
-            ],
+            ]),
           );
         },
       ),

@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/models/relationship_mode.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 class ModeSwitchSheet extends StatelessWidget {
   const ModeSwitchSheet({super.key});
@@ -97,9 +98,7 @@ class ModeSwitchSheet extends StatelessWidget {
           appState.currentUser.isPaired ? 'mode_confirm_body_paired' : 'mode_confirm_body',
           {'mode': modeName},
         )),
-        // If large text forces the buttons onto two rows, keep a gap between them.
-        actionsOverflowButtonSpacing: 8,
-        actions: [
+        actions: dialogActions([
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.text('cancel'))),
           ElevatedButton(
             key: const Key('mode_confirm_btn'),
@@ -107,7 +106,7 @@ class ModeSwitchSheet extends StatelessWidget {
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(l10n.text('mode_confirm_btn')),
           ),
-        ],
+        ]),
       ),
     );
     if (ok != true) return;

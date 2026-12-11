@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../localization/app_localizations.dart';
 import '../providers/app_state_provider.dart';
 import '../providers/reactions_provider.dart';
+import 'dialog_actions.dart';
 
 /// Emoji reactions and a short comment under a memory, a love note or a
 /// daily question answer. Shows the partner's reaction and lets this user
@@ -149,14 +150,14 @@ class ReactionBar extends StatelessWidget {
               ),
           ],
         ),
-        actions: [
+        actions: dialogActions([
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.text('cancel'))),
           ElevatedButton(
             style: AppTheme.dialogButtonStyle(),
             onPressed: () => Navigator.pop(ctx, controller.text),
             child: Text(l10n.text('reaction_comment_save')),
           ),
-        ],
+        ]),
       ),
     );
     controller.dispose();

@@ -11,6 +11,7 @@ import '../../../core/providers/app_state_provider.dart';
 import '../../../core/providers/memories_provider.dart';
 import '../../memories/screens/add_memory_screen.dart';
 import '../../../core/constants/text_limits.dart';
+import '../../../core/widgets/dialog_actions.dart';
 
 class CountdownHeroCard extends StatefulWidget {
   final VoidCallback? onOpenPlans;
@@ -169,7 +170,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                 ],
               ],
             ),
-            actions: [
+            actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
@@ -184,7 +185,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                 },
                 child: Text(_t.text('save')),
               ),
-            ],
+            ]),
           );
         },
       ),

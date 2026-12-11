@@ -1,5 +1,6 @@
 import 'package:ciftapp/core/providers/reactions_provider.dart';
 import 'package:ciftapp/core/theme/app_theme.dart';
+import 'package:ciftapp/core/widgets/dialog_actions.dart';
 import 'package:ciftapp/core/widgets/reaction_bar.dart';
 import 'package:ciftapp/features/home/widgets/countdown_hero_card.dart';
 import 'package:ciftapp/main.dart';
@@ -85,4 +86,48 @@ void main() {
     expect(find.byKey(const Key('reaction_comment_remove')), findsOneWidget);
     expectSameRow(tester, find.text('Vazgeç'), find.text('Kaydet'));
   });
+
+  // A long main label, or larger system text, used to stack the buttons with
+  // "Vazgeç" on top. They now stay in one row and the label wraps instead.
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('long label at text scale $scale stays in one row', (tester) async {
+      tester.view.physicalSize = const Size(1125, 2436); // 375 pt wide
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.lightTheme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Başlık'),
+                actions: dialogActions([
+                  TextButton(onPressed: () {}, child: const Text('Vazgeç')),
+                  ElevatedButton(
+                    style: AppTheme.dialogButtonStyle(),
+                    onPressed: () {},
+                    child: const Text('Sil ve temiz başla'),
+                  ),
+                ]),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final cancel = find.widgetWithText(TextButton, 'Vazgeç');
+      final save = find.widgetWithText(ElevatedButton, 'Sil ve temiz başla');
+      expectSameRow(tester, cancel, save);
+      expect(tester.getRect(cancel).right, lessThan(tester.getRect(save).left));
+    });
+  }
 }
