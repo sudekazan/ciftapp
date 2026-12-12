@@ -1024,15 +1024,21 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _coupleId = result.coupleId;
     final resolvedPartner = result.partnerName;
 
+    // The partner's space is the source of truth for the reunion: one set
+    // before pairing must not linger on this phone only.
     _currentUser = _currentUser.copyWith(
       isPaired: true,
       partnerId: result.partnerId,
       partnerName: resolvedPartner,
+      clearReunion: true,
     );
     notifyListeners();
+    _syncWidget();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('ciftapp_is_paired', true);
+    await prefs.remove('ciftapp_reunion_date');
+    await prefs.remove('ciftapp_reunion_loc');
     if (resolvedPartner != null) {
       await prefs.setString('ciftapp_partner_name', resolvedPartner);
     }
@@ -1067,8 +1073,10 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _currentUser = _currentUser.copyWith(
       isPaired: false,
       clearPartner: true,
+      clearReunion: true, // the reunion belonged to the old couple
     );
     notifyListeners();
+    _syncWidget();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('ciftapp_is_paired', false);
@@ -1079,6 +1087,8 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     await prefs.remove('ciftapp_my_photo');
     await prefs.remove('ciftapp_partner_photo');
     await prefs.remove('ciftapp_partner_birthday');
+    await prefs.remove('ciftapp_reunion_date');
+    await prefs.remove('ciftapp_reunion_loc');
     _partnerBirthday = null;
 
     await _createOwnSpace();

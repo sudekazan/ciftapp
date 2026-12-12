@@ -155,6 +155,42 @@ void main() {
       expect(backend.invites[state.currentUser.inviteCode]!['coupleId'], state.coupleId);
     });
 
+    test('the old reunion does not stay after leaving the couple', () async {
+      final state = AppStateProvider(sync: backend);
+      await settle();
+      await state.pairWithCode('CFT-ABCDEF');
+      await settle();
+      await state.updateReunion(date: DateTime(2031, 1, 1), location: 'Paris');
+      await settle();
+
+      await state.unpairCouple();
+      await settle();
+      expect(state.currentUser.nextReunionDate, isNull);
+      expect(state.currentUser.reunionLocation, isNull);
+
+      final restarted = AppStateProvider(sync: backend);
+      await settle();
+      expect(restarted.currentUser.nextReunionDate, isNull, reason: 'must not come back after a restart');
+    });
+
+    test('a reunion set before pairing gives way to the partner space', () async {
+      final state = AppStateProvider(sync: backend);
+      await settle();
+      await state.updateReunion(date: DateTime(2031, 1, 1), location: 'Paris');
+
+      await state.pairWithCode('CFT-ABCDEF');
+      await settle();
+      expect(state.currentUser.nextReunionDate, isNull);
+
+      backend.remoteUpdate('cpl_p', {
+        'reunionDate': DateTime(2030, 6, 1).toIso8601String(),
+        'reunionLocation': 'Londra',
+      });
+      await settle();
+      expect(state.currentUser.nextReunionDate, DateTime(2030, 6, 1));
+      expect(state.currentUser.reunionLocation, 'Londra');
+    });
+
     test('partner leaving is reflected live', () async {
       final state = AppStateProvider(sync: backend);
       await settle();
