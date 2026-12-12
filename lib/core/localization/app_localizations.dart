@@ -21,7 +21,6 @@ class AppLocalizations {
       'nav_home': 'Ana Sayfa',
       'nav_dreams': 'Hayallerimiz',
       'nav_plans': 'Planlar',
-      'nav_together': 'Birlikte',
       'nav_memories': 'Anılar',
 
       // Modes
@@ -64,7 +63,6 @@ class AppLocalizations {
       'add_shopping_item': 'Alışveriş Listesine Ekle',
 
       // Together
-      'together_title': 'Birlikte Vakit',
       'section_games': 'Çift Oyunları',
       'quiz_how_well': 'Beni Ne Kadar Tanıyorsun?',
       'quiz_who_more': 'Hangimiz Daha...?',
@@ -752,7 +750,6 @@ class AppLocalizations {
       'nav_home': 'Home',
       'nav_dreams': 'Bucket List',
       'nav_plans': 'Plans',
-      'nav_together': 'Together',
       'nav_memories': 'Memories',
 
       // Modes
@@ -795,7 +792,6 @@ class AppLocalizations {
       'add_shopping_item': 'Add to Shopping List',
 
       // Together
-      'together_title': 'Time Together',
       'section_games': 'Couple Games',
       'quiz_how_well': 'How Well Do You Know Me?',
       'quiz_who_more': "Who's More Likely To...?",

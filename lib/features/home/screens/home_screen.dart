@@ -6,6 +6,7 @@ import '../../../core/models/relationship_mode.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../profile/screens/mode_switch_sheet.dart';
 import '../../profile/screens/profile_settings_screen.dart';
+import '../../together/widgets/couple_games_section.dart';
 import '../widgets/birthday_banner.dart';
 import '../widgets/coliving_summary_card.dart';
 import '../widgets/countdown_hero_card.dart';
@@ -121,7 +122,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 16),
 
             // Doğum günü yaklaşınca (Anılar > Özel günler'de de listelenir).
-            BirthdayBanner(onTap: () => onTabChangeRequested?.call(4)),
+            BirthdayBanner(onTap: () => onTabChangeRequested?.call(3)),
 
             // Earlier years' memories of today's date.
             const OnThisDayCard(),
@@ -149,8 +150,10 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 16),
             ],
 
-            // 3. Daily Question Preview (Common to both modes)
+            // 3. Daily question and couple games (common to both modes)
             const DailyQuestionPreviewCard(),
+            const SizedBox(height: 24),
+            const CoupleGamesSection(),
           ],
         ),
       ),

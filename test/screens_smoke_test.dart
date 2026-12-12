@@ -31,8 +31,8 @@ void main() {
           await pumpFor(800);
 
           final labels = lang == 'tr'
-              ? ['Hayallerimiz', 'Planlar', 'Birlikte', 'Anılar', 'Ana Sayfa']
-              : ['Bucket List', 'Plans', 'Together', 'Memories', 'Home'];
+              ? ['Hayallerimiz', 'Planlar', 'Anılar', 'Ana Sayfa']
+              : ['Bucket List', 'Plans', 'Memories', 'Home'];
           for (final label in labels) {
             await tester.tap(find.text(label).last);
             await pumpFor(600);

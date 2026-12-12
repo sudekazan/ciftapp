@@ -89,7 +89,7 @@ void main() {
           try {
             await tester.pumpWidget(MultiProvider(providers: appProviders(), child: const CiftApp()));
             await pumpFor(800);
-            for (var tab = 1; tab <= 4; tab++) {
+            for (var tab = 1; tab <= 3; tab++) {
               await tester.tap(find.byKey(Key('nav_$tab')));
               await pumpFor(600);
             }

@@ -153,4 +153,12 @@ void main() {
     expect(MainNavigationScreen.plansTabForNotification('task_done'), PlansScreen.tasksTab);
     expect(MainNavigationScreen.plansTabForNotification('memory'), isNull);
   });
+
+  test('question pushes open home, memory pushes the memories tab', () {
+    // There is no Together tab: the daily question and games are on home.
+    expect(MainNavigationScreen.tabForNotification('daily_question'), 0);
+    expect(MainNavigationScreen.tabForNotification('reaction_answer'), 0);
+    expect(MainNavigationScreen.tabForNotification('memory'), 3);
+    expect(MainNavigationScreen.tabForNotification('countdowns'), 3);
+  });
 }
