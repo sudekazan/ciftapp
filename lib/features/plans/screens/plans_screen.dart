@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -5,28 +6,47 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/providers/dreams_provider.dart';
+import '../../../core/providers/memories_provider.dart';
 import '../../../core/providers/plans_provider.dart';
 import '../../../core/widgets/undo_snackbar.dart';
 import '../../../core/models/plan_item.dart';
+import '../../../core/models/relationship_mode.dart';
 import '../../../core/constants/text_limits.dart';
+import '../calendar_entries.dart';
+import '../widgets/month_calendar.dart';
 import '../widgets/watchlist_tab.dart';
 import '../../../core/widgets/dialog_actions.dart';
 
 class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
 
-  /// Sub tabs, in order.
+  /// Sub tabs. Tasks and shopping are for couples who live together; in
+  /// long distance mode they are hidden (their data is kept).
   static const calendarTab = 0, tasksTab = 1, shoppingTab = 2, watchlistTab = 3;
 
+  /// Sub tabs shown in [mode], in order.
+  static List<int> tabsFor(RelationshipMode mode) => mode == RelationshipMode.coLiving
+      ? const [calendarTab, tasksTab, shoppingTab, watchlistTab]
+      : const [calendarTab, watchlistTab];
+
   /// Set to a sub tab to switch to it (e.g. when a notification opens Plans).
+  /// A tab hidden in the current mode is ignored.
   static final openTab = ValueNotifier<int?>(null);
 
   @override
   State<PlansScreen> createState() => _PlansScreenState();
 }
 
-class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin {
+  TabController? _controller;
+  List<int> _tabs = const [];
+
+  TabController get _tabController => _controller!;
+
+  /// Calendar tab: the month shown and the day tapped (null: none).
+  DateTime _calendarMonth = DateUtils.dateOnly(DateTime.now());
+  DateTime? _selectedDay;
 
   AppLocalizations get _t => AppLocalizations.of(context);
   String get _lang => Localizations.localeOf(context).languageCode;
@@ -34,42 +54,63 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
     PlansScreen.openTab.addListener(_openRequestedTab);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final mode = Provider.of<AppStateProvider>(context).currentUser.mode;
+    final tabs = PlansScreen.tabsFor(mode);
+    if (_controller != null && listEquals(tabs, _tabs)) return;
+    // Mode changed (or first build): keep the open tab when it is still shown.
+    final previous = _controller == null ? null : _tabs[_controller!.index];
+    _controller?.dispose();
+    _tabs = tabs;
+    _controller = TabController(
+      length: tabs.length,
+      initialIndex: previous != null && tabs.contains(previous) ? tabs.indexOf(previous) : 0,
+      vsync: this,
+    );
     _openRequestedTab();
   }
 
   void _openRequestedTab() {
     final tab = PlansScreen.openTab.value;
-    if (tab == null || tab < 0 || tab >= _tabController.length) return;
-    _tabController.animateTo(tab);
+    if (tab == null || _controller == null) return;
     PlansScreen.openTab.value = null;
+    final index = _tabs.indexOf(tab);
+    if (index >= 0) _tabController.animateTo(index);
   }
 
   @override
   void dispose() {
     PlansScreen.openTab.removeListener(_openRequestedTab);
-    _tabController.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   void _showAddModal() {
-    final currentTab = _tabController.index;
-    if (currentTab == 0) {
-      _showAddEventDialog();
-    } else if (currentTab == 1) {
-      _showAddTaskDialog();
-    } else if (currentTab == 2) {
-      _showAddShoppingDialog();
-    } else {
-      WatchlistTab.showEditor(context);
+    switch (_tabs[_tabController.index]) {
+      case PlansScreen.calendarTab:
+        _showAddEventDialog();
+      case PlansScreen.tasksTab:
+        _showAddTaskDialog();
+      case PlansScreen.shoppingTab:
+        _showAddShoppingDialog();
+      default:
+        WatchlistTab.showEditor(context);
     }
   }
 
   void _showAddEventDialog() {
     final titleController = TextEditingController();
     final descController = TextEditingController();
-    DateTime selectedDate = DateTime.now().add(const Duration(days: 1));
+    // The day tapped in the calendar, when it is not past; else tomorrow.
+    final today = DateUtils.dateOnly(DateTime.now());
+    DateTime selectedDate = _selectedDay != null && !_selectedDay!.isBefore(today)
+        ? _selectedDay!
+        : today.add(const Duration(days: 1));
     TimeOfDay? selectedTime;
 
     showDialog(
@@ -330,26 +371,35 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
           indicatorColor: AppColors.primary,
           indicatorWeight: 3,
           labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          // Four tabs: less side padding so the labels fit on a phone; with
-          // large text they would be cut, so the bar scrolls instead.
+          // Up to four tabs: less side padding so the labels fit on a phone;
+          // with large text they would be cut, so the bar scrolls instead.
           isScrollable: largeText,
           tabAlignment: largeText ? TabAlignment.start : null,
           labelPadding: EdgeInsets.symmetric(horizontal: largeText ? 14 : 4),
           tabs: [
-            Tab(icon: const Icon(Icons.calendar_month_rounded, size: 20), text: l10n.text('tab_calendar')),
-            Tab(icon: const Icon(Icons.checklist_rounded, size: 20), text: l10n.text('tab_tasks')),
-            Tab(icon: const Icon(Icons.shopping_bag_outlined, size: 20), text: l10n.text('tab_shopping')),
-            Tab(icon: const Icon(Icons.movie_filter_outlined, size: 20), text: l10n.text('tab_watchlist')),
+            for (final tab in _tabs)
+              switch (tab) {
+                PlansScreen.calendarTab =>
+                  Tab(icon: const Icon(Icons.calendar_month_rounded, size: 20), text: l10n.text('tab_calendar')),
+                PlansScreen.tasksTab =>
+                  Tab(icon: const Icon(Icons.checklist_rounded, size: 20), text: l10n.text('tab_tasks')),
+                PlansScreen.shoppingTab =>
+                  Tab(icon: const Icon(Icons.shopping_bag_outlined, size: 20), text: l10n.text('tab_shopping')),
+                _ => Tab(icon: const Icon(Icons.movie_filter_outlined, size: 20), text: l10n.text('tab_watchlist')),
+              },
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          _buildCalendarTab(theme, isDark),
-          _buildTasksTab(theme, isDark),
-          _buildShoppingTab(theme, isDark),
-          const WatchlistTab(),
+          for (final tab in _tabs)
+            switch (tab) {
+              PlansScreen.calendarTab => _buildCalendarTab(theme, isDark),
+              PlansScreen.tasksTab => _buildTasksTab(theme, isDark),
+              PlansScreen.shoppingTab => _buildShoppingTab(theme, isDark),
+              _ => const WatchlistTab(),
+            },
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -387,73 +437,146 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
     return date.isBefore(DateTime(now.year, now.month, now.day)) ? null : date;
   }
 
+  /// How far ahead the "upcoming" list looks.
+  static const _upcomingDays = 365;
+
   Widget _buildCalendarTab(ThemeData theme, bool isDark) {
     final plansProvider = Provider.of<PlansProvider>(context);
-    final events = plansProvider.events;
-    final user = Provider.of<AppStateProvider>(context).currentUser;
+    final appState = Provider.of<AppStateProvider>(context);
+    final memories = Provider.of<MemoriesProvider>(context);
+    final dreams = Provider.of<DreamsProvider>(context);
+    final user = appState.currentUser;
     final reunion = _upcomingReunion(user.nextReunionDate);
 
-    if (events.isEmpty && reunion == null) {
-      return _buildEmptyState(theme, Icons.event_note_rounded, _t.text('events_empty'));
-    }
+    List<CalendarEntry> entriesBetween(DateTime from, DateTime to) => calendarEntries(
+          from: from,
+          to: to,
+          events: plansProvider.events,
+          reunion: reunion,
+          reunionPlace: user.reunionLocation,
+          relationshipStart: user.relationshipStartDate,
+          myBirthday: appState.myBirthday,
+          partnerBirthday: appState.partnerBirthday,
+          countdowns: memories.countdowns,
+          notes: dreams.loveNotes,
+          // Tasks are shown only where their tab is.
+          tasks: _tabs.contains(PlansScreen.tasksTab) ? plansProvider.tasks : const [],
+        );
 
     final today = DateUtils.dateOnly(DateTime.now());
-    final sorted = [...events]..sort((a, b) => a.date.compareTo(b.date));
-    final upcoming = sorted.where((e) => !e.date.isBefore(today)).toList();
-    final past = sorted.where((e) => e.date.isBefore(today)).toList().reversed.toList();
+    final month = DateTime(_calendarMonth.year, _calendarMonth.month);
+    final nextMonth = DateTime(month.year, month.month + 1);
+    final monthEntries = entriesBetween(month, nextMonth);
+    final isThisMonth = month.year == today.year && month.month == today.month;
 
-    Widget eventCard(CalendarEvent event) {
-      final hasTime = event.date.hour != 0 || event.date.minute != 0;
-      return _buildDateCard(
-        theme,
-        isDark,
-        date: event.date,
-        title: event.title,
-        description: event.description,
-        dateText: hasTime
-            ? '${DateFormat('d MMMM yyyy, EEEE', _lang).format(event.date)} · ${DateFormat.Hm(_lang).format(event.date)}'
-            : DateFormat('d MMMM yyyy, EEEE', _lang).format(event.date),
-        trailing: IconButton(
-          tooltip: _t.text('delete'),
-          icon: Icon(Icons.delete_outline_rounded, color: AppColors.textSecondaryOf(context), size: 20),
-          onPressed: () {
-            final removed = plansProvider.deleteEvent(event.id);
-            if (removed != null) showUndoSnackBar(context, () => plansProvider.restoreEvent(removed));
-          },
-        ),
-      );
+    // Below the grid: the tapped day; else what is coming (this month) or
+    // the whole month shown.
+    final String heading;
+    final List<CalendarEntry> listed;
+    final String emptyText;
+    if (_selectedDay != null) {
+      heading = DateFormat('d MMMM, EEEE', _lang).format(_selectedDay!);
+      listed = entriesBetween(_selectedDay!, _selectedDay!.add(const Duration(days: 1)));
+      emptyText = _t.text('calendar_day_empty');
+    } else if (isThisMonth) {
+      heading = _t.text('calendar_upcoming');
+      listed = entriesBetween(today, today.add(const Duration(days: _upcomingDays)));
+      emptyText = _t.text('calendar_upcoming_empty');
+    } else {
+      heading = DateFormat('MMMM yyyy', _lang).format(month);
+      listed = monthEntries;
+      emptyText = _t.text('calendar_month_empty');
     }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
       children: [
-        if (reunion != null)
-          _buildDateCard(
-            theme,
-            isDark,
-            date: reunion,
-            label: _t.text('next_reunion'),
-            title: user.reunionLocation != null && user.reunionLocation!.isNotEmpty
-                ? user.reunionLocation!
-                : _t.text('reunion_default_place'),
-            dateText:
-                '${DateFormat('d MMMM yyyy, EEEE', _lang).format(reunion)} · '
-                '${DateFormat.Hm(_lang).format(reunion)}',
+        MonthCalendar(
+          month: month,
+          today: today,
+          selectedDay: _selectedDay,
+          markedDays: {for (final e in monthEntries) e.day},
+          onMonthChanged: (m) => setState(() {
+            _calendarMonth = m;
+            _selectedDay = null;
+          }),
+          onDayTapped: (day) => setState(() {
+            _selectedDay = _selectedDay != null && DateUtils.isSameDay(_selectedDay, day) ? null : day;
+          }),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+          child: Semantics(
+            header: true,
+            child: Text(heading, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           ),
-        ...upcoming.map(eventCard),
-        if (past.isNotEmpty)
-          Theme(
-            data: theme.copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-              title: Text(
-                _t.textf('events_past', {'n': past.length}),
-                style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textSecondaryOf(context)),
-              ),
-              children: past.map(eventCard).toList(),
-            ),
-          ),
+        ),
+        if (listed.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            child: Text(emptyText, style: TextStyle(color: AppColors.textSecondaryOf(context), fontSize: 14)),
+          )
+        else
+          ...listed.map((e) => _buildEntryCard(theme, isDark, e, plansProvider)),
       ],
+    );
+  }
+
+  Widget _buildEntryCard(ThemeData theme, bool isDark, CalendarEntry entry, PlansProvider plansProvider) {
+    final dateText = entry.time != null
+        ? '${DateFormat('d MMMM yyyy, EEEE', _lang).format(entry.day)} · ${DateFormat.Hm(_lang).format(entry.time!)}'
+        : DateFormat('d MMMM yyyy, EEEE', _lang).format(entry.day);
+    final (IconData? icon, String? label, String title) = switch (entry.kind) {
+      CalendarEntryKind.reunion => (
+          Icons.flight_rounded,
+          _t.text('next_reunion'),
+          entry.title.isNotEmpty ? entry.title : _t.text('reunion_default_place'),
+        ),
+      CalendarEntryKind.anniversary => (
+          Icons.favorite_rounded,
+          _t.text('calendar_anniversary'),
+          entry.years == 1
+              ? _t.text('calendar_anniversary_one')
+              : _t.textf('calendar_anniversary_years', {'n': entry.years!}),
+        ),
+      CalendarEntryKind.birthday => (
+          Icons.cake_rounded,
+          _t.text('calendar_birthday'),
+          _t.text(entry.isMine ? 'birthday_mine_title' : 'birthday_partner_title'),
+        ),
+      CalendarEntryKind.countdown => (
+          Icons.hourglass_bottom_rounded,
+          _t.text('calendar_countdown'),
+          entry.countdown!.getTitle(_lang),
+        ),
+      CalendarEntryKind.capsule => (
+          Icons.lock_clock_rounded,
+          _t.text('calendar_capsule'),
+          entry.title.isNotEmpty ? entry.title : _t.text('note_capsule_title'),
+        ),
+      CalendarEntryKind.task => (Icons.checklist_rounded, _t.text('calendar_task_due'), entry.title),
+      CalendarEntryKind.event => (null, null, entry.title),
+    };
+    final event = entry.event;
+    return _buildDateCard(
+      theme,
+      isDark,
+      date: entry.day,
+      label: label,
+      labelIcon: icon,
+      title: title,
+      description: entry.description,
+      dateText: dateText,
+      trailing: event == null
+          ? null
+          : IconButton(
+              tooltip: _t.text('delete'),
+              icon: Icon(Icons.delete_outline_rounded, color: AppColors.textSecondaryOf(context), size: 20),
+              onPressed: () {
+                final removed = plansProvider.deleteEvent(event.id);
+                if (removed != null) showUndoSnackBar(context, () => plansProvider.restoreEvent(removed));
+              },
+            ),
     );
   }
 
@@ -464,6 +587,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
     required String title,
     required String dateText,
     String? label,
+    IconData? labelIcon,
     String? description,
     Widget? trailing,
   }) {
@@ -498,7 +622,7 @@ class _PlansScreenState extends State<PlansScreen> with SingleTickerProviderStat
                   if (label != null) ...[
                     Row(
                       children: [
-                        Icon(Icons.flight_rounded, size: 14, color: labelColor),
+                        Icon(labelIcon ?? Icons.event_rounded, size: 14, color: labelColor),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(

@@ -5,6 +5,7 @@ import 'package:ciftapp/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,6 +60,41 @@ void main() {
     expect(find.text('İzmir'), findsNothing);
   });
 
+  testWidgets('the calendar lists birthdays and the anniversary without adding them', (tester) async {
+    final now = DateTime.now();
+    final soon = DateTime(now.year, now.month, now.day).add(const Duration(days: 5));
+    await pumpPlans(tester, {
+      'ciftapp_my_birthday': '1998-${soon.month.toString().padLeft(2, '0')}-${soon.day.toString().padLeft(2, '0')}',
+      'ciftapp_start_date': DateTime(now.year - 2, soon.month, soon.day).toIso8601String(),
+    });
+
+    expect(find.text('Yaklaşanlar'), findsOneWidget);
+    // The list is below the month grid.
+    final list = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(find.text('2. yıl dönümünüz'), 200, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Doğum günün'), 200, scrollable: list);
+    expect(find.text('Doğum günün'), findsOneWidget);
+  });
+
+  testWidgets('tapping a day lists that day; the arrows change the month', (tester) async {
+    await pumpPlans(tester, {});
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    await tester.tap(find.bySemanticsLabel(DateFormat('d MMMM, EEEE', 'tr').format(today)));
+    await tester.pumpAndSettle();
+    expect(find.text('Bu güne bir şey eklenmemiş. Sağ alttaki + ile ekleyin.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Sonraki ay'));
+    await tester.pumpAndSettle();
+    final next = DateTime(today.year, today.month + 1);
+    expect(find.text(DateFormat('MMMM yyyy', 'tr').format(next)), findsNWidgets(2)); // grid title and list heading
+    expect(find.text('Bugün'), findsOneWidget);
+
+    await tester.tap(find.text('Bugün'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yaklaşanlar'), findsOneWidget);
+  });
+
   testWidgets('the shared watchlist is the fourth plans tab', (tester) async {
     await pumpPlans(tester, {});
 
@@ -83,6 +119,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('İzleme listeniz boş'), findsOneWidget);
     expect(PlansScreen.openTab.value, isNull);
+  });
+
+  testWidgets('long distance couples see no tasks or shopping tab', (tester) async {
+    await pumpPlans(tester, {'ciftapp_mode': 'long_distance'});
+
+    expect(find.text('Takvim'), findsOneWidget);
+    expect(find.text('Film & Dizi'), findsOneWidget);
+    expect(find.text('Görevler'), findsNothing);
+    expect(find.text('Alışveriş'), findsNothing);
+
+    // A push for a hidden tab leaves the calendar open.
+    PlansScreen.openTab.value = PlansScreen.shoppingTab;
+    await tester.pumpAndSettle();
+    expect(PlansScreen.openTab.value, isNull);
+    expect(find.text('İzleme listeniz boş'), findsNothing);
+  });
+
+  testWidgets('couples living together see tasks and shopping', (tester) async {
+    await pumpPlans(tester, {'ciftapp_mode': 'co_living'});
+
+    expect(find.text('Görevler'), findsOneWidget);
+    expect(find.text('Alışveriş'), findsOneWidget);
+
+    PlansScreen.openTab.value = PlansScreen.watchlistTab;
+    await tester.pumpAndSettle();
+    expect(find.text('İzleme listeniz boş'), findsOneWidget);
   });
 
   test('watchlist pushes open the watchlist tab of plans', () {

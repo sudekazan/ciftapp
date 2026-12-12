@@ -55,3 +55,4 @@ cd security-tests && npm test   # emülatör, JDK 21+
 - 2026-12-04: Anı başına foto sınırı (3/20) Remote Config'te değiştirilmez; aynı sayılar `firestore.rules` içinde sabit.
 - 2026-12-04: Film/dizi listesinde platform seçilmez ve gösterilmez.
 - 2026-12-04: Emülatörlü test yazılmaz; emülatör gerektiren komutlar sorulmadan çalıştırılmaz.
+- 2026-12-11: Planlar > Takvim'de ay görünümü var (paketsiz). Buluşma, yıl dönümü, doğum günleri, geri sayımlar, kapsül açılışları ve (aynı evde modunda) görev son tarihleri kendiliğinden listelenir; yalnızca elle eklenen etkinlikler buradan silinir.

@@ -30,7 +30,8 @@ cevaplar Firebase üzerinden gerçek zamanlı paylaşılır.
   "Hangimiz daha...?" paketleri, "Hatırlat" butonu (cevaplamayan partnere günde 1 nazik push),
   günün sorusu serisi ("🔥 N gün üst üste")
 - **Planlar sekmesi:** Takvim, Görevler, Alışveriş ve Film & Dizi (ortak izleme listesi: herkesin kendi
-  1–5 yıldızı, ortak not). Bu sekmelerin bildirimine dokununca ilgili alt sekme açılır
+  1–5 yıldızı, ortak not). Görevler ve Alışveriş yalnızca "Birlikte yaşıyoruz" modunda görünür; uzak
+  mesafede gizlidir, veriler silinmez. Bu sekmelerin bildirimine dokununca ilgili alt sekme açılır
 - **Premium (RevenueCat):** aylık/yıllık abonelik, "1 üyelik = 2 kişi"
 - **Bildirimler:** 8 tür tek tek kapatılabilir ("Tamamlananlar" — görev bitti / ürün alındı — varsayılan kapalı), gece sessiz saatleri (varsayılan 23:00–08:00).
   Saatli planlar 1 saat önce, saatsiz planlar o gün 09:00'da; partnerin doğum günü 1 hafta ve
