@@ -87,4 +87,21 @@ void main() {
     await tester.pump();
     expect(find.text('Ben de Seni Düşünüyorum 💖'), findsOneWidget);
   });
+
+  testWidgets('the reply button stays on one line in a narrow dialog', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpButton(tester);
+
+    state.receivePartnerThinkingOfYou(kind: PulseKind.heart);
+    await tester.pump();
+    await tester.pump();
+
+    final button = tester.getRect(find.byKey(const Key('pulse_reply')));
+    final label = tester.getRect(find.text('Ben de Seni Düşünüyorum 💖')); // ekrandaki (küçültülmüş) yeri
+    expect(label.left, greaterThanOrEqualTo(button.left));
+    expect(label.right, lessThanOrEqualTo(button.right));
+    expect(label.height, lessThan(30), reason: 'one line, not wrapped to a second one');
+  });
 }

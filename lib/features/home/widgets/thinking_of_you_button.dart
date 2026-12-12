@@ -162,7 +162,14 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
               icon: sameKindReply
                   ? Text(replyKind.emoji, style: const TextStyle(fontSize: 16, height: 1))
                   : const Icon(Icons.favorite_rounded, size: 18),
-              label: Text(l10n.text(sameKindReply ? 'pulse_reply_${replyKind.id}' : 'pulse_reply')),
+              // Dar pencerede tek satırda kalsın: sığmazsa küçülür, alt satıra inmez.
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  l10n.text(sameKindReply ? 'pulse_reply_${replyKind.id}' : 'pulse_reply'),
+                  maxLines: 1,
+                ),
+              ),
             ),
           ],
         ),
