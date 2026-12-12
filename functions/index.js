@@ -460,9 +460,8 @@ async function remindCouple(doc, now) {
     }
 
     for (const c of countdowns) {
-      const target = h.dayOf(c.targetDate);
-      // Doğum günü / yıldönümü her yıl tekrarlanır.
-      const when = c.isAnniversary ? h.yearlyReminderFor(target, day) : h.reminderFor(target, day);
+      // Tek seferlik, haftalık, aylık ya da yıllık (doğum günü, yıldönümü).
+      const when = h.countdownReminderFor(c, day);
       if (!when) continue;
       const title = h.createdItemTitle('countdowns', c, lang);
       messages.push(h.message(lang, when === 'today' ? 'specialDayToday' : 'specialDayTomorrow', title));
@@ -481,7 +480,8 @@ async function remindCouple(doc, now) {
 
 /**
  * Saat başı çalışır; yerel saati 9 olan her üyeye o günün bildirimlerini
- * gönderir: buluşma ve özel gün (sayaç) hatırlatması bir gün önce ve o gün,
+ * gönderir: buluşma ve özel gün (sayaç) hatırlatması bir gün önce ve o gün
+ * (haftalık / aylık özel günler yalnızca o gün),
  * eşleşmiş çiftlere yıldönümü / 500 gün / ay dönümü kutlaması.
  * `remindedDay.{uid}` aynı günün tekrar gönderilmesini önler. Çiftler sayfa
  * sayfa okunur ve gruplar halinde paralel işlenir, böylece kullanıcı sayısı

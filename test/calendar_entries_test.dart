@@ -33,12 +33,43 @@ void main() {
       from: DateTime(2027, 1, 1),
       to: DateTime(2028, 1, 1),
       countdowns: [
-        CountdownEvent(id: 'a', titleTr: 'Yıllık', titleEn: 'Yearly', targetDate: DateTime(2025, 3, 1), isAnniversary: true),
+        CountdownEvent(id: 'a', titleTr: 'Yıllık', titleEn: 'Yearly', targetDate: DateTime(2025, 3, 1), repeat: CountdownRepeat.yearly),
         CountdownEvent(id: 'b', titleTr: 'Tek', titleEn: 'Once', targetDate: DateTime(2026, 3, 1)),
       ],
     );
     expect(e.map((x) => x.countdown!.id), ['a']);
     expect(e.single.day, DateTime(2027, 3, 1));
+  });
+
+  test('monthly and weekly countdowns repeat from their first day on', () {
+    final e = calendarEntries(
+      from: DateTime(2026, 1, 1),
+      to: DateTime(2026, 4, 1),
+      countdowns: [
+        CountdownEvent(
+            id: 'm', titleTr: 'Ay dönümü', titleEn: 'Monthiversary', targetDate: DateTime(2025, 10, 31), repeat: CountdownRepeat.monthly),
+        CountdownEvent(
+            id: 'w', titleTr: 'Film gecesi', titleEn: 'Movie night', targetDate: DateTime(2026, 3, 13), repeat: CountdownRepeat.weekly),
+        CountdownEvent(
+            id: 'later', titleTr: 'Sonra', titleEn: 'Later', targetDate: DateTime(2026, 3, 20), repeat: CountdownRepeat.monthly),
+      ],
+    );
+    List<DateTime> days(String id) => [for (final x in e) if (x.countdown!.id == id) x.day];
+    // The 31st falls back to the month's last day.
+    expect(days('m'), [DateTime(2026, 1, 31), DateTime(2026, 2, 28), DateTime(2026, 3, 31)]);
+    expect(days('w'), [DateTime(2026, 3, 13), DateTime(2026, 3, 20), DateTime(2026, 3, 27)]);
+    expect(days('later'), [DateTime(2026, 3, 20)]);
+  });
+
+  test('weekly countdowns that started earlier keep their weekday', () {
+    final e = calendarEntries(
+      from: DateTime(2026, 12, 1),
+      to: DateTime(2026, 12, 15),
+      countdowns: [
+        CountdownEvent(id: 'w', titleTr: 'Cuma', titleEn: 'Friday', targetDate: DateTime(2026, 1, 2), repeat: CountdownRepeat.weekly),
+      ],
+    );
+    expect(e.map((x) => x.day), [DateTime(2026, 12, 4), DateTime(2026, 12, 11)]);
   });
 
   test('range is [from, to) and entries are sorted by day and time', () {

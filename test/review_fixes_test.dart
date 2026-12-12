@@ -177,10 +177,28 @@ void main() {
     final today = CountdownEvent(id: '1', titleTr: 'a', titleEn: 'a', targetDate: DateTime(2026, 6, 10));
     final tomorrow = CountdownEvent(id: '2', titleTr: 'a', titleEn: 'a', targetDate: DateTime(2026, 6, 11));
     final birthday = CountdownEvent(
-      id: '3', titleTr: 'a', titleEn: 'a', targetDate: DateTime(1995, 3, 1), isAnniversary: true);
+      id: '3', titleTr: 'a', titleEn: 'a', targetDate: DateTime(1995, 3, 1), repeat: CountdownRepeat.yearly);
     expect(today.isToday(now), isTrue);
     expect(today.isPastAt(now), isFalse);
     expect(tomorrow.daysUntil(now), 1);
     expect(birthday.nextOccurrence(now), DateTime.utc(2027, 3, 1));
+  });
+
+  test('monthly and weekly special days come back and never show as passed', () {
+    CountdownEvent day(DateTime date, CountdownRepeat repeat) =>
+        CountdownEvent(id: 'x', titleTr: 'a', titleEn: 'a', targetDate: date, repeat: repeat);
+    final now = DateTime(2026, 6, 10, 15);
+    // Monthiversary on the 14th: this month's is still ahead.
+    expect(day(DateTime(2025, 2, 14), CountdownRepeat.monthly).nextOccurrence(now), DateTime.utc(2026, 6, 14));
+    // On the 5th it already passed this month: next month's.
+    expect(day(DateTime(2025, 2, 5), CountdownRepeat.monthly).nextOccurrence(now), DateTime.utc(2026, 7, 5));
+    // The 31st in a 30-day month is its last day.
+    expect(day(DateTime(2026, 1, 31), CountdownRepeat.monthly).nextOccurrence(DateTime(2026, 6, 2)), DateTime.utc(2026, 6, 30));
+    // Monthly days that start later wait for their first date.
+    expect(day(DateTime(2026, 9, 1), CountdownRepeat.monthly).nextOccurrence(now), DateTime.utc(2026, 9, 1));
+    // 10 June 2026 is a Wednesday; a Friday weekly day comes in 2 days, a Wednesday one is today.
+    expect(day(DateTime(2026, 5, 1), CountdownRepeat.weekly).daysUntil(now), 2);
+    expect(day(DateTime(2026, 5, 6), CountdownRepeat.weekly).isToday(now), isTrue);
+    expect(day(DateTime(2026, 1, 1), CountdownRepeat.monthly).isPastAt(now), isFalse);
   });
 }

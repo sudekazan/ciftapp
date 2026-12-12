@@ -193,18 +193,20 @@ class MemoriesProvider extends ChangeNotifier with CoupleBoundProvider {
     required String titleEn,
     required DateTime targetDate,
     String icon = 'heart',
-    bool isAnniversary = false,
+    CountdownRepeat repeat = CountdownRepeat.none,
   }) {
-    // Yearly days are stored once and repeat every year (CountdownEvent.nextOccurrence).
+    // Repeating days are stored once (CountdownEvent.nextOccurrence).
     _countdowns.put(CountdownEvent(
       id: const Uuid().v4(),
       titleTr: titleTr,
       titleEn: titleEn,
       targetDate: targetDate,
       icon: icon,
-      isAnniversary: isAnniversary,
+      repeat: repeat,
     ));
   }
+
+  void updateCountdown(CountdownEvent item) => _countdowns.put(item);
 
   /// Removes a special day and returns it so the removal can be undone.
   CountdownEvent? deleteCountdown(String id) => _countdowns.remove(id);

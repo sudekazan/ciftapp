@@ -390,6 +390,35 @@ function completedBy(collection, before, after) {
   return typeof after.completedBy === 'string' && after.completedBy ? after.completedBy : null;
 }
 
+/**
+ * Özel gün (sayaç) hatırlatması: tek seferlik gün ve yıllık günler bir gün
+ * önce ve o gün; haftalık ve aylık günler yalnızca o gün, ilk tarihlerinden
+ * itibaren. Aylık gün o ayda yoksa ayın son günü (31 → 30 Nisan). Eski
+ * sürümler yalnızca `isAnniversary` (yıllık) yazar.
+ */
+function countdownReminderFor(countdown, today) {
+  const target = dayOf(countdown && countdown.targetDate);
+  if (!target || !today) return null;
+  const repeat = countdown.repeat || (countdown.isAnniversary ? 'yearly' : 'none');
+  switch (repeat) {
+    case 'yearly':
+      return yearlyReminderFor(target, today);
+    case 'monthly': {
+      if (today < target) return null;
+      const [ty, tm, td] = today.split('-').map(Number);
+      const lastDayOfMonth = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
+      return td === Math.min(Number(target.slice(8, 10)), lastDayOfMonth) ? 'today' : null;
+    }
+    case 'weekly': {
+      if (today < target) return null;
+      const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${target}T00:00:00Z`)) / DAY_MS);
+      return days % 7 === 0 ? 'today' : null;
+    }
+    default:
+      return reminderFor(target, today);
+  }
+}
+
 /** [targetDay] bugünse 'today', yarınsa 'tomorrow', değilse null. */
 function reminderFor(targetDay, today) {
   if (!targetDay || !today) return null;
@@ -707,6 +736,7 @@ module.exports = {
   localNow,
   reminderFor,
   yearlyReminderFor,
+  countdownReminderFor,
   shouldPushPulse,
   onlyBookkeepingChanged,
   formatDay,

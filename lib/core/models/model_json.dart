@@ -42,6 +42,8 @@ extension CountdownEventJson on CountdownEvent {
         'titleEn': titleEn,
         'targetDate': targetDate.toIso8601String(),
         'icon': icon,
+        'repeat': repeat.name,
+        // Read by older app versions, which only know yearly days.
         'isAnniversary': isAnniversary,
       };
 
@@ -51,7 +53,8 @@ extension CountdownEventJson on CountdownEvent {
         titleEn: j['titleEn'] as String,
         targetDate: DateTime.parse(j['targetDate'] as String),
         icon: (j['icon'] as String?) ?? 'heart',
-        isAnniversary: (j['isAnniversary'] as bool?) ?? false,
+        repeat: CountdownRepeat.tryParse(j['repeat']) ??
+            ((j['isAnniversary'] as bool?) ?? false ? CountdownRepeat.yearly : CountdownRepeat.none),
       );
 }
 

@@ -50,13 +50,23 @@ class MemoryItem {
   }
 }
 
+/// How often a special day comes back. Stored as its name.
+enum CountdownRepeat {
+  none,
+  weekly,
+  monthly,
+  yearly;
+
+  static CountdownRepeat? tryParse(Object? name) => values.where((r) => r.name == name).firstOrNull;
+}
+
 class CountdownEvent {
   final String id;
   final String titleTr;
   final String titleEn;
   final DateTime targetDate;
   final String icon; // heart, plane, ring, home, cake
-  final bool isAnniversary;
+  final CountdownRepeat repeat;
 
   CountdownEvent({
     required this.id,
@@ -64,18 +74,54 @@ class CountdownEvent {
     required this.titleEn,
     required this.targetDate,
     this.icon = 'heart',
-    this.isAnniversary = false,
+    this.repeat = CountdownRepeat.none,
   });
+
+  /// Birthdays and anniversaries: comes back every year.
+  bool get isAnniversary => repeat == CountdownRepeat.yearly;
+  bool get repeats => repeat != CountdownRepeat.none;
+
+  CountdownEvent copyWith({String? titleTr, String? titleEn, DateTime? targetDate, CountdownRepeat? repeat}) =>
+      CountdownEvent(
+        id: id,
+        titleTr: titleTr ?? this.titleTr,
+        titleEn: titleEn ?? this.titleEn,
+        targetDate: targetDate ?? this.targetDate,
+        icon: icon,
+        repeat: repeat ?? this.repeat,
+      );
 
   static DateTime _day(DateTime d) => DateTime.utc(d.year, d.month, d.day);
 
-  /// The day this event is celebrated next: yearly days repeat every year.
+  /// [day] of [month] in [year], or the month's last day when it is shorter
+  /// (31 January → 28 February).
+  static DateTime _monthDay(int year, int month, int day) {
+    final last = DateTime.utc(year, month + 1, 0).day;
+    return DateTime.utc(year, month, day > last ? last : day);
+  }
+
+  /// The day this event is celebrated next. Weekly and monthly days start on
+  /// their date; yearly days repeat every year.
   DateTime nextOccurrence([DateTime? now]) {
     final today = _day(now ?? DateTime.now());
-    if (!isAnniversary) return _day(targetDate);
-    var next = DateTime.utc(today.year, targetDate.month, targetDate.day);
-    if (next.isBefore(today)) next = DateTime.utc(today.year + 1, targetDate.month, targetDate.day);
-    return next;
+    final first = _day(targetDate);
+    switch (repeat) {
+      case CountdownRepeat.none:
+        return first;
+      case CountdownRepeat.yearly:
+        var next = _monthDay(today.year, targetDate.month, targetDate.day);
+        if (next.isBefore(today)) next = _monthDay(today.year + 1, targetDate.month, targetDate.day);
+        return next;
+      case CountdownRepeat.monthly:
+        if (!first.isBefore(today)) return first;
+        var next = _monthDay(today.year, today.month, targetDate.day);
+        if (next.isBefore(today)) next = _monthDay(today.year, today.month + 1, targetDate.day);
+        return next;
+      case CountdownRepeat.weekly:
+        if (!first.isBefore(today)) return first;
+        final late = today.difference(first).inDays % 7;
+        return late == 0 ? today : today.add(Duration(days: 7 - late));
+    }
   }
 
   /// Calendar days until the event (0 = today, negative = passed). Counted in

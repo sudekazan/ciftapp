@@ -367,3 +367,29 @@ test('coupleStoragePath reads only paths inside the couple space', () => {
   assert.equal(h.coupleStoragePath('not a url', 'c1'), null);
   assert.equal(h.coupleStoragePath(null, 'c1'), null);
 });
+
+test('countdownReminderFor: one-off and yearly days a day ahead, weekly and monthly on the day', () => {
+  const once = { targetDate: '2026-03-10T00:00:00.000' };
+  assert.equal(h.countdownReminderFor(once, '2026-03-09'), 'tomorrow');
+  assert.equal(h.countdownReminderFor(once, '2026-03-10'), 'today');
+  assert.equal(h.countdownReminderFor(once, '2027-03-10'), null);
+
+  // Older app versions only write isAnniversary.
+  const legacyYearly = { targetDate: '1995-03-10T00:00:00.000', isAnniversary: true };
+  assert.equal(h.countdownReminderFor(legacyYearly, '2026-03-09'), 'tomorrow');
+  assert.equal(h.countdownReminderFor({ ...legacyYearly, repeat: 'yearly' }, '2026-03-10'), 'today');
+
+  const monthly = { targetDate: '2025-10-31T00:00:00.000', repeat: 'monthly', isAnniversary: false };
+  assert.equal(h.countdownReminderFor(monthly, '2026-01-31'), 'today');
+  assert.equal(h.countdownReminderFor(monthly, '2026-02-28'), 'today');
+  assert.equal(h.countdownReminderFor(monthly, '2026-04-30'), 'today');
+  assert.equal(h.countdownReminderFor(monthly, '2026-01-30'), null);
+  assert.equal(h.countdownReminderFor(monthly, '2025-09-30'), null);
+
+  const weekly = { targetDate: '2026-03-13T00:00:00.000', repeat: 'weekly' };
+  assert.equal(h.countdownReminderFor(weekly, '2026-03-13'), 'today');
+  assert.equal(h.countdownReminderFor(weekly, '2026-12-11'), 'today');
+  assert.equal(h.countdownReminderFor(weekly, '2026-03-12'), null);
+  assert.equal(h.countdownReminderFor(weekly, '2026-03-06'), null);
+  assert.equal(h.countdownReminderFor(weekly, '2026-03-14'), null);
+});

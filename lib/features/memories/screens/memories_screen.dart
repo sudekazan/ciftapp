@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/localization/content_labels.dart';
+import '../../../core/models/memory_item.dart';
 import '../../../core/models/notification_prefs.dart';
 import '../../../core/widgets/empty_state_card.dart';
 import '../../../core/providers/app_state_provider.dart';
@@ -58,10 +59,11 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
     ));
   }
 
-  void _showAddCountdown() {
-    final titleTrController = TextEditingController();
-    DateTime targetDate = DateTime.now().add(const Duration(days: 30));
-    var yearly = false;
+  /// Adds a special day, or edits [existing] (title, date and how often it repeats).
+  void _showAddCountdown({CountdownEvent? existing}) {
+    final titleTrController = TextEditingController(text: existing?.getTitle(_lang));
+    DateTime targetDate = existing?.targetDate ?? DateTime.now().add(const Duration(days: 30));
+    var repeat = existing?.repeat ?? CountdownRepeat.none;
 
     showDialog(
       context: context,
@@ -70,9 +72,10 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
           final isDark = Theme.of(context).brightness == Brightness.dark;
           return AlertDialog(
             scrollable: true,
-            title: Text(_t.text('add_countdown')),
+            title: Text(_t.text(existing == null ? 'add_countdown' : 'edit_countdown')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextField(
                   textCapitalization: TextCapitalization.sentences,
@@ -97,18 +100,42 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                     if (picked != null) {
                       setModalState(() {
                         targetDate = picked;
-                        // A past day (birthday, anniversary) only makes sense yearly.
-                        if (picked.isBefore(today)) yearly = true;
+                        // A past day (birthday, anniversary) only makes sense when it repeats.
+                        if (picked.isBefore(today) && repeat == CountdownRepeat.none) repeat = CountdownRepeat.yearly;
                       });
                     }
                   },
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: yearly,
-                  onChanged: (v) => setModalState(() => yearly = v),
-                  title: Text(_t.text('countdown_yearly_switch'), style: const TextStyle(fontSize: 14)),
+                const SizedBox(height: 14),
+                Text(_t.text('countdown_repeat_label'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: CountdownRepeat.values.map((option) {
+                    final isSelected = repeat == option;
+                    return ChoiceChip(
+                      label: Text(_t.text('countdown_repeat_${option.name}')),
+                      selected: isSelected,
+                      selectedColor: AppColors.primarySoft,
+                      labelStyle: TextStyle(
+                        color: isSelected ? AppColors.primaryDark : null,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        fontSize: 12,
+                      ),
+                      onSelected: (val) {
+                        if (val) setModalState(() => repeat = option);
+                      },
+                    );
+                  }).toList(),
                 ),
+                if (repeat == CountdownRepeat.weekly || repeat == CountdownRepeat.monthly) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _t.text('countdown_repeat_hint'),
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
+                  ),
+                ],
               ],
             ),
             actions: dialogActions([
@@ -116,23 +143,41 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
               ElevatedButton(
                 style: AppTheme.dialogButtonStyle(),
                 onPressed: () {
-                  if (titleTrController.text.trim().isNotEmpty) {
-                    Provider.of<MemoriesProvider>(context, listen: false).addCountdown(
-                      titleTr: titleTrController.text.trim(),
-                      titleEn: titleTrController.text.trim(),
+                  final title = titleTrController.text.trim();
+                  if (title.isEmpty) return;
+                  final provider = Provider.of<MemoriesProvider>(context, listen: false);
+                  if (existing == null) {
+                    provider.addCountdown(titleTr: title, titleEn: title, targetDate: targetDate, repeat: repeat);
+                  } else {
+                    // The title is entered in one language and saved in both, as when adding.
+                    final changedTitle = title != existing.getTitle(_lang);
+                    provider.updateCountdown(existing.copyWith(
+                      titleTr: changedTitle ? title : null,
+                      titleEn: changedTitle ? title : null,
                       targetDate: targetDate,
-                      isAnniversary: yearly,
-                    );
-                    Navigator.pop(ctx);
+                      repeat: repeat,
+                    ));
                   }
+                  Navigator.pop(ctx);
                 },
-                child: Text(_t.text('add')),
+                child: Text(_t.text(existing == null ? 'add' : 'save')),
               ),
             ]),
           );
         },
       ),
     );
+  }
+
+  String _countdownSubtitle(CountdownEvent item) {
+    final format = DateFormat('d MMMM yyyy', _lang);
+    final suffix = switch (item.repeat) {
+      CountdownRepeat.none => null,
+      CountdownRepeat.weekly => 'countdown_weekly',
+      CountdownRepeat.monthly => 'countdown_monthly',
+      CountdownRepeat.yearly => 'countdown_yearly',
+    };
+    return suffix == null ? format.format(item.targetDate) : '${format.format(item.nextOccurrence())} · ${_t.text(suffix)}';
   }
 
   @override
@@ -619,7 +664,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: item.isAnniversary ? AppColors.primarySoft : AppColors.secondarySoft.withValues(alpha: isDark ? 0.2 : 0.8),
+                      color: item.repeats ? AppColors.primarySoft : AppColors.secondarySoft.withValues(alpha: isDark ? 0.2 : 0.8),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Center(
@@ -627,7 +672,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                         item.icon == 'plane'
                             ? Icons.flight_takeoff_rounded
                             : (item.icon == 'cake' ? Icons.cake_rounded : Icons.favorite_rounded),
-                        color: item.isAnniversary ? AppColors.primary : AppColors.secondary,
+                        color: item.repeats ? AppColors.primary : AppColors.secondary,
                         size: 26,
                       ),
                     ),
@@ -643,9 +688,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          item.isAnniversary
-                              ? '${DateFormat('d MMMM yyyy', _lang).format(item.nextOccurrence())} · ${_t.text('countdown_yearly')}'
-                              : DateFormat('d MMMM yyyy', _lang).format(item.targetDate),
+                          _countdownSubtitle(item),
                           style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
                         ),
                       ],
@@ -671,8 +714,10 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                   PopupMenuButton<String>(
                     tooltip: _t.text('more_options'),
                     icon: Icon(Icons.more_vert_rounded, color: AppColors.textSecondaryOf(context)),
-                    onSelected: (_) => _deleteCountdown(item.id),
+                    onSelected: (value) =>
+                        value == 'edit' ? _showAddCountdown(existing: item) : _deleteCountdown(item.id),
                     itemBuilder: (_) => [
+                      PopupMenuItem(value: 'edit', child: Text(_t.text('edit_btn'))),
                       PopupMenuItem(value: 'delete', child: Text(_t.text('delete'))),
                     ],
                   ),
