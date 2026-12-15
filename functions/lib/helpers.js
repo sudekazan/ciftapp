@@ -266,14 +266,14 @@ function localNow(couple, uid, now = Date.now()) {
 
 /**
  * Her yıl tekrarlanan bir günün (doğum günü, yıldönümü) bu yılki ya da
- * gelecek yılki karşılığından bugüne/yarına denk geleni.
+ * gelecek yılki karşılığından bugüne/yarına denk geleni. 29 Şubat artık
+ * yıl olmayan yıllarda 28 Şubat'tır (uygulamadaki gibi).
  */
 function yearlyReminderFor(originalDay, today) {
   if (!originalDay || !today) return null;
-  const mmdd = originalDay.slice(5);
   const year = Number(today.slice(0, 4));
   for (const y of [year, year + 1]) {
-    const when = reminderFor(`${y}-${mmdd}`, today);
+    const when = reminderFor(birthdayInYear(originalDay, y), today);
     if (when) return when;
   }
   return null;

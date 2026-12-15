@@ -34,7 +34,7 @@
 
 ## Anılar ve widget
 - [ ] Ücretsiz hesapta anıya 4. fotoğraf eklenemez; Premium'da 20'ye kadar eklenir.
-- [ ] PDF albüm oluştur: Türkçe karakterler düzgün, fotoğraflar var, paylaşım sayfası açılır (iPad'de de dene).
+- [ ] PDF albüm oluştur: Türkçe karakterler düzgün, fotoğraflar var, paylaşım sayfası açılır.
 - [ ] iOS widget'ını ekle: gün sayacı ve buluşma geri sayımı doğru.
 - [ ] Android widget'ını ekle ve boyutunu değiştir: içerik sığar, dokununca uygulama açılır.
 

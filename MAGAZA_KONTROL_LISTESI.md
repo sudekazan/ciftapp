@@ -114,7 +114,7 @@ A big update for Yanyana!
 ```
 
 ### App Store reddi (1.0.1 build 3, 2026-11-02) ve düzeltmeler
-- [ ] 2.3.10: Ekran görüntüleri yenilenecek. Eskileri yapay mockup, uygulamanın gerçek ekranlarını göstermiyor. Yeniler gerçek uygulamadan (iPhone ve iPad) alınacak, Google Play ya da Android izi olmayacak.
+- [ ] 2.3.10: Ekran görüntüleri yenilenecek. Eskileri yapay mockup, uygulamanın gerçek ekranlarını göstermiyor. Yeniler gerçek uygulamadan alınacak, Google Play ya da Android izi olmayacak. Uygulama yalnızca iPhone'da (`TARGETED_DEVICE_FAMILY = 1`), iPad görüntüsü gerekmez. Alt menüde 4 sekme var (Ana Sayfa, Hayaller, Planlar, Anılar); Birlikte sekmesi olan eski görüntüler kullanılmaz.
 - [ ] 2.1(a): Demo içerik. Test cihazında içi dolu bir çift alanı (fotoğraflı anılar, notlar, kapsül, cevaplar, planlar) hazırla, partnersiz bırak, `CFT-` kodunu inceleme notuna yaz (taslak aşağıda). İnceleme bitince alanı yeniden boşalt.
 - [x] 4 (Apple ile giriş düğmesi): 2026-11-04'te resmi `SignInWithAppleButton`'a geçildi.
 - [x] Kurallar, index ve fonksiyonlar deploy edildi (2026-11-27). Uygulama henüz yayında olmadığı için eski sürüm uyumu sorun değil.

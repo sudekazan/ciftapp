@@ -169,6 +169,16 @@ test('yearly special days remind every year, also across new year', () => {
   assert.equal(h.yearlyReminderFor('2019-06-10', '2026-06-11'), null);
 });
 
+test('a yearly 29 February is kept on 28 February in other years', () => {
+  assert.equal(h.yearlyReminderFor('2024-02-29', '2027-02-27'), 'tomorrow');
+  assert.equal(h.yearlyReminderFor('2024-02-29', '2027-02-28'), 'today');
+  assert.equal(h.yearlyReminderFor('2024-02-29', '2027-03-01'), null);
+  assert.equal(h.yearlyReminderFor('2024-02-29', '2028-02-28'), 'tomorrow');
+  assert.equal(h.yearlyReminderFor('2024-02-29', '2028-02-29'), 'today');
+  const yearly = { targetDate: '2024-02-29T00:00:00.000', repeat: 'yearly' };
+  assert.equal(h.countdownReminderFor(yearly, '2027-02-28'), 'today');
+});
+
 test('pulse pushes are throttled when the same sender taps repeatedly', () => {
   const p = (sec, sender = 'a') => ({ senderId: sender, iso: `2026-01-01T00:00:${String(sec).padStart(2, '0')}Z` });
   assert.equal(h.shouldPushPulse(p(0), null), true);
