@@ -118,6 +118,7 @@ A big update for Yanyana!
 - [ ] 2.1(a): Demo içerik. Test cihazında içi dolu bir çift alanı (fotoğraflı anılar, notlar, kapsül, cevaplar, planlar) hazırla, partnersiz bırak, `CFT-` kodunu inceleme notuna yaz (taslak aşağıda). İnceleme bitince alanı yeniden boşalt.
 - [x] 4 (Apple ile giriş düğmesi): 2026-11-04'te resmi `SignInWithAppleButton`'a geçildi.
 - [x] Kurallar, index ve fonksiyonlar deploy edildi (2026-11-27). Uygulama henüz yayında olmadığı için eski sürüm uyumu sorun değil.
+- [x] Fonksiyonlar yeniden deploy edildi (2026-12-15): haftalık/aylık özel gün hatırlatmaları, günaydın/iyi geceler sessiz saat istisnası, 29 Şubat düzeltmesi. Kurallar o tarihten beri değişmedi.
 - [x] `docs/davet.html` içindeki `APP_STORE_ID` = `id6825781865`.
 - İlk yayın olduğu için App Store "Yenilikler" alanı bu sürümde kullanılmaz; metin bir sonraki güncellemede kullanılır.
 
