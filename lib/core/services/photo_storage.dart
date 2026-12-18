@@ -89,32 +89,21 @@ class PhotoStorage {
     }
   }
 
-  /// Persists [sourcePath].
-  /// 1. Copies locally to app documents directory first (ensuring immediate availability & offline backup).
-  /// 2. Attempts to upload to the couple's Cloud Storage folder.
-  /// 3. Returns the cloud URL if successful, otherwise falls back to the local file path
-  ///    (uploaded later once a couple space is available).
-  static Future<String> persist(String sourcePath, {String? coupleId}) async {
+  /// Copies a picked photo into the app's documents directory and returns
+  /// the copy's path; falls back to [sourcePath] when copying fails. Fast and
+  /// offline: the upload happens later (MemoriesProvider.retryPendingUploads).
+  static Future<String> copyLocal(String sourcePath) async {
     if (sourcePath.startsWith('http')) return sourcePath;
-    String localTarget = sourcePath;
     try {
       final dir = await _dir();
       final dot = sourcePath.lastIndexOf('.');
       final ext = (dot != -1 && sourcePath.length - dot <= 6) ? sourcePath.substring(dot) : '.jpg';
-      localTarget = '${dir.path}/${const Uuid().v4()}$ext';
-      final file = await File(sourcePath).copy(localTarget);
-
-      // Attempt Cloud Storage upload
-      final cloudUrl = coupleId == null ? null : await uploadToCloud(file, coupleId);
-      if (cloudUrl != null && cloudUrl.isNotEmpty) {
-        // The cloud copy is the one shown from now on: free the device space.
-        await _deleteQuietly(file);
-        return cloudUrl;
-      }
-      return localTarget;
+      final target = '${dir.path}/${const Uuid().v4()}$ext';
+      await File(sourcePath).copy(target);
+      return target;
     } catch (e) {
-      debugPrint('PhotoStorage: failed to persist photo: $e');
-      return localTarget;
+      debugPrint('PhotoStorage: failed to copy photo: $e');
+      return sourcePath;
     }
   }
 

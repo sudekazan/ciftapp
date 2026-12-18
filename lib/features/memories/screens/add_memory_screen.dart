@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -199,11 +200,9 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
     setState(() => _isSaving = true);
 
     try {
-      // Upload all photos at the same time instead of one after another;
-      // Future.wait keeps the original order.
-      final persistedPaths = await Future.wait(_selectedImageUrls.map((path) => path.startsWith('http')
-          ? Future.value(path)
-          : PhotoStorage.persist(path, coupleId: memoriesProvider.coupleId)));
+      // Only a local copy here, so the memory is saved at once; the photos
+      // are uploaded in the background below (and retried later if offline).
+      final persistedPaths = await Future.wait(_selectedImageUrls.map(PhotoStorage.copyLocal));
 
       final location = _locationController.text.trim().isNotEmpty ? _locationController.text.trim() : null;
       final editing = widget.editing;
@@ -232,14 +231,12 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
         ReviewService.maybeRequestAfterMemory(memoriesProvider.memories.length);
       }
 
+      if (persistedPaths.any((p) => !p.startsWith('http'))) {
+        unawaited(memoriesProvider.retryPendingUploads());
+      }
+
       if (!mounted) return;
       navigator.pop(true);
-
-      // Photos that could not be uploaded stay on this phone and are retried.
-      if (memoriesProvider.coupleId != null && persistedPaths.any((p) => !p.startsWith('http'))) {
-        messenger.showSnackBar(SnackBar(content: Text(_t.text('photos_upload_pending'))));
-        return;
-      }
 
       messenger.showSnackBar(
         SnackBar(

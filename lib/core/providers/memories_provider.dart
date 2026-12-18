@@ -88,6 +88,10 @@ class MemoriesProvider extends ChangeNotifier with CoupleBoundProvider {
 
   bool _syncing = false;
 
+  /// Asked again while a sync was running (e.g. a memory saved during an
+  /// upload): one more pass runs when the current one ends.
+  bool _syncAgain = false;
+
   /// Whether some photos of [memory] exist only on the author's device.
   bool hasPendingUpload(MemoryItem memory) => memory.imageUrls.any((u) => !u.startsWith('http'));
 
@@ -97,42 +101,51 @@ class MemoriesProvider extends ChangeNotifier with CoupleBoundProvider {
   /// survive when that space is deleted. Safe to call often (app resume).
   Future<void> retryPendingUploads() async {
     final coupleId = _memories.coupleId;
-    if (coupleId == null || Firebase.apps.isEmpty || _syncing) return;
+    if (coupleId == null || Firebase.apps.isEmpty) return;
+    if (_syncing) {
+      _syncAgain = true;
+      return;
+    }
     _syncing = true;
     try {
-      final myUid = dataStore.currentUid;
-      for (final memory in _memories.items) {
-        final mine = _memories.authorOf(memory.id) == null || _memories.authorOf(memory.id) == myUid;
-        if (!mine) continue;
-        final updatedUrls = <String>[];
-        final uploadedLocal = <String>[];
-        var changed = false;
-        for (final url in memory.imageUrls) {
-          String? replacement;
-          if (!url.startsWith('http')) {
-            final file = File(PhotoStorage.resolveSync(url));
-            if (await file.exists()) {
-              replacement = await PhotoStorage.uploadToCloud(file, coupleId);
-              if (replacement != null) uploadedLocal.add(url);
-            }
-          } else if (!PhotoStorage.isInCouple(url, coupleId)) {
-            replacement = await PhotoStorage.copyToCouple(url, coupleId);
-          }
-          if (replacement != null) changed = true;
-          updatedUrls.add(replacement ?? url);
-        }
-        if (changed && _memories.coupleId == coupleId) {
-          final latest = _memories.byId(memory.id);
-          if (latest != null) _memories.put(latest.copyWith(imageUrls: updatedUrls));
-          for (final path in uploadedLocal) {
-            await PhotoStorage.deleteUploadedLocal(path);
-          }
-        }
-      }
+      do {
+        _syncAgain = false;
+        await _syncPhotos(coupleId);
+      } while (_syncAgain && _memories.coupleId == coupleId);
     } catch (e) {
       debugPrint('MemoriesProvider: Cloud photo sync error: $e');
     } finally {
       _syncing = false;
+    }
+  }
+
+  Future<void> _syncPhotos(String coupleId) async {
+    final myUid = dataStore.currentUid;
+    for (final memory in _memories.items) {
+      final mine = _memories.authorOf(memory.id) == null || _memories.authorOf(memory.id) == myUid;
+      if (!mine) continue;
+      // A memory's photos go up at the same time.
+      final replacements = await Future.wait(memory.imageUrls.map((url) async {
+        if (!url.startsWith('http')) {
+          final file = File(PhotoStorage.resolveSync(url));
+          return await file.exists() ? PhotoStorage.uploadToCloud(file, coupleId) : null;
+        }
+        return PhotoStorage.isInCouple(url, coupleId) ? null : PhotoStorage.copyToCouple(url, coupleId);
+      }));
+      final uploaded = <String, String>{
+        for (var i = 0; i < replacements.length; i++)
+          if (replacements[i] != null) memory.imageUrls[i]: replacements[i]!,
+      };
+      if (uploaded.isEmpty || _memories.coupleId != coupleId) continue;
+      // Applied to the latest version: the memory may have been edited
+      // while its photos were uploading.
+      final latest = _memories.byId(memory.id);
+      if (latest != null) {
+        _memories.put(latest.copyWith(imageUrls: latest.imageUrls.map((u) => uploaded[u] ?? u).toList()));
+      }
+      for (final path in uploaded.keys.where((u) => !u.startsWith('http'))) {
+        await PhotoStorage.deleteUploadedLocal(path);
+      }
     }
   }
 
