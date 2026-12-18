@@ -56,3 +56,5 @@ cd security-tests && npm test   # emülatör, JDK 21+
 - 2026-12-04: Film/dizi listesinde platform seçilmez ve gösterilmez.
 - 2026-12-04: Emülatörlü test yazılmaz; emülatör gerektiren komutlar sorulmadan çalıştırılmaz.
 - 2026-12-11: Planlar > Takvim'de ay görünümü var (paketsiz). Buluşma, yıl dönümü, doğum günleri, geri sayımlar, kapsül açılışları ve (aynı evde modunda) görev son tarihleri kendiliğinden listelenir; yalnızca elle eklenen etkinlikler buradan silinir.
+- 2026-12-18: Kodla katılan kişiye tarih ve mod sorulmaz; ad ve doğum tarihinden sonra doğrudan kodla katılır.
+- 2026-12-18: Buluşma saatinden 2 saat sonra iki tarafa "Buluşmanız nasıl geçti?" anı bildirimi gider; anı fotoğrafları arka planda yüklenir.

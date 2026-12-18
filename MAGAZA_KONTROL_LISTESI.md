@@ -119,6 +119,7 @@ A big update for Yanyana!
 - [x] 4 (Apple ile giriş düğmesi): 2026-11-04'te resmi `SignInWithAppleButton`'a geçildi.
 - [x] Kurallar, index ve fonksiyonlar deploy edildi (2026-11-27). Uygulama henüz yayında olmadığı için eski sürüm uyumu sorun değil.
 - [x] Fonksiyonlar yeniden deploy edildi (2026-12-15): haftalık/aylık özel gün hatırlatmaları, günaydın/iyi geceler sessiz saat istisnası, 29 Şubat düzeltmesi. Kurallar o tarihten beri değişmedi.
+- [x] Fonksiyonlar yeniden deploy edildi (2026-12-18): buluşmadan 2 saat sonra "Buluşmanız nasıl geçti?" anı bildirimi. Kurallar değişmedi.
 - [x] `docs/davet.html` içindeki `APP_STORE_ID` = `id6825781865`.
 - İlk yayın olduğu için App Store "Yenilikler" alanı bu sürümde kullanılmaz; metin bir sonraki güncellemede kullanılır.
 
@@ -131,9 +132,9 @@ Yanyana is an app for couples: two partners join one shared space with an invite
 To review the paired experience, we prepared a demo couple space on our test device. It has sample memories, notes, plans and answers, and its partner seat is empty for you.
 
 How to join the demo space:
-1. Open the app and complete setup: enter a name, tap "Next: Our Start Date", "Next: Our Relationship Mode", then "Next: Set Up Your Couple Space".
-2. On "Step 4 / 4: Couple Space", choose "My Partner Has an Invite Code 🔑" and enter: <CFT-XXXXXX>
-3. Accept the consent checkbox and tap "Start Yanyana ❤️". You will see "You're connected! 🎉" and the shared content.
+1. Open the app and enter a name (the birthday is optional).
+2. On the same screen, tick "My Partner Has an Invite Code 🔑", enter: <CFT-XXXXXX> and tap "Continue with Code". The start date and relationship mode come from the demo space, so those steps are skipped.
+3. On "Step 2 / 2", accept the consent checkbox and tap "Start Yanyana ❤️". You will see "You're connected! 🎉" and the shared content.
 
 Premium (in-app purchase):
 - After pairing, the subscription screen appears on its own only once, at least 6 hours later, so you don't need to wait for it.
