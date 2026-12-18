@@ -246,6 +246,18 @@ test('timed events are reminded once, one hour before, in the member wall clock'
   assert.equal(h.message('en', 'eventSoon', 'Cinema', '15:00').body, 'At 15:00');
 });
 
+test('reunion memory push: once, 2 hours after the reunion time', () => {
+  const reunion = '2026-12-20T18:30:00.000';
+  const runs = [15, 30, 45, 60].map((m) =>
+    h.reunionMemoryDue(reunion, { day: '2026-12-20', hour: m === 60 ? 21 : 20, minute: m % 60 }),
+  );
+  assert.deepEqual(runs, [false, true, false, false]);
+  assert.equal(h.reunionMemoryDue(reunion, { day: '2026-12-20', hour: 18, minute: 30 }), false);
+  // Gece yarısını aşan.
+  assert.equal(h.reunionMemoryDue('2026-12-20T23:00:00.000', { day: '2026-12-21', hour: 1, minute: 0 }), true);
+  assert.match(h.message('tr', 'reunionMemory').title, /nasıl geçti/);
+});
+
 test('birthday reminders: a week, a day and on the day, also across new year and Feb 29', () => {
   assert.equal(h.birthdayReminderFor('1998-06-10', '2026-06-03'), 'week');
   assert.equal(h.birthdayReminderFor('1998-06-10', '2026-06-09'), 'tomorrow');

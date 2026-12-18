@@ -18,6 +18,7 @@ import '../widgets/memory_photo.dart';
 import '../widgets/export_memories.dart';
 import '../../../core/constants/text_limits.dart';
 import '../../../core/widgets/dialog_actions.dart';
+import '../../../core/widgets/form_dialog.dart';
 
 class MemoriesScreen extends StatefulWidget {
   const MemoriesScreen({super.key});
@@ -55,6 +56,8 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
     if (removed == null) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(_t.text('item_deleted')),
+      duration: const Duration(seconds: 6),
+      persist: false,
       action: SnackBarAction(label: _t.text('undo'), onPressed: () => provider.restoreCountdown(removed)),
     ));
   }
@@ -70,9 +73,9 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          return AlertDialog(
-            scrollable: true,
-            title: Text(_t.text(existing == null ? 'add_countdown' : 'edit_countdown')),
+          return FormDialog(
+            icon: Icons.celebration_rounded,
+            title: _t.text(existing == null ? 'add_countdown' : 'edit_countdown'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,6 +376,10 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
             final totalPhotos = memory.imageUrls.length;
 
             return Card(
+              // Keyed by memory: when a card leaves the list (e.g. unfavorited
+              // under the favorites filter) its pressed state must not pass to
+              // the card that takes its place.
+              key: ValueKey(memory.id),
               margin: const EdgeInsets.only(bottom: 16),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -396,20 +403,22 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                           Positioned(
                             top: 10,
                             right: 10,
-                            child: GestureDetector(
-                              onTap: () {
-                                memoriesProvider.toggleFavorite(memory.id);
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.55),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  memory.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                  color: memory.isFavorite ? Colors.redAccent : Colors.white,
-                                  size: 18,
+                            // Its own ink response: a plain GestureDetector here
+                            // let the card under it light up as if pressed.
+                            child: Material(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => memoriesProvider.toggleFavorite(memory.id),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Icon(
+                                    memory.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                    color: memory.isFavorite ? Colors.redAccent : Colors.white,
+                                    size: 20,
+                                    semanticLabel: _t.text('favorites'),
+                                  ),
                                 ),
                               ),
                             ),
@@ -538,7 +547,23 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
     );
   }
 
-  Widget _buildBirthdayCard(ThemeData theme, String title, DateTime birthday) {
+  /// The next anniversary of the day the couple got together, from the date
+  /// entered at setup (not shown on the start day itself).
+  Widget? _buildAnniversaryCard(ThemeData theme, DateTime start) {
+    final next = Birthday.nextOccurrence(start, DateTime.now());
+    final years = next.year - start.year;
+    if (years < 1) return null;
+    return _buildBirthdayCard(
+      theme,
+      _t.text('special_anniversary_title'),
+      start,
+      icon: Icons.favorite_rounded,
+      detail: years == 1 ? _t.text('calendar_anniversary_one') : _t.textf('calendar_anniversary_years', {'n': years}),
+    );
+  }
+
+  Widget _buildBirthdayCard(ThemeData theme, String title, DateTime birthday,
+      {IconData icon = Icons.cake_rounded, String? detail}) {
     final now = DateTime.now();
     final days = Birthday.daysUntil(birthday, now);
     final next = Birthday.nextOccurrence(birthday, now);
@@ -552,7 +577,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
               width: 52,
               height: 52,
               decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(16)),
-              child: const Center(child: Icon(Icons.cake_rounded, color: AppColors.primary, size: 26)),
+              child: Center(child: Icon(icon, color: AppColors.primary, size: 26)),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -562,7 +587,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                   Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, fontSize: 15)),
                   const SizedBox(height: 4),
                   Text(
-                    '${DateFormat('d MMMM yyyy', _lang).format(next)} · ${_t.text('countdown_yearly')}',
+                    '${DateFormat('d MMMM yyyy', _lang).format(next)} · ${detail ?? _t.text('countdown_yearly')}',
                     style: TextStyle(fontSize: 12, color: AppColors.textSecondaryOf(context)),
                   ),
                 ],
@@ -627,7 +652,9 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
         ),
         const SizedBox(height: 20),
 
-        // Doğum günleri profilden gelir (her yıl tekrarlanır, sunucu hatırlatır).
+        // Yıl dönümü başlangıç tarihinden, doğum günleri profilden gelir
+        // (her yıl tekrarlanır, sunucu hatırlatır).
+        if (_buildAnniversaryCard(theme, appState.currentUser.relationshipStartDate) case final card?) card,
         if (appState.partnerBirthday case final birthday?)
           _buildBirthdayCard(theme, _t.text('birthday_partner_title'), birthday),
         if (appState.myBirthday case final birthday?)

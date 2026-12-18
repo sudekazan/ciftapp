@@ -358,9 +358,7 @@ class _QuestionCard extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(height: 14),
-          const Icon(Icons.format_quote_rounded, color: Colors.white, size: 28),
-          const SizedBox(height: 4),
+          const SizedBox(height: 16),
           Text(
             question,
             style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, height: 1.35),

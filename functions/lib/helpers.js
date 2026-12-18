@@ -121,6 +121,7 @@ const TEXTS = {
     countdowns: (t) => ({ title: 'Sevgilin yeni bir özel gün ekledi 🎈', body: t || '' }),
     watchlist: (t) => ({ title: 'Sevgilin izleme listesine ekledi 🎬', body: t || '' }),
     eventSoon: (t, time) => ({ title: `1 saat sonra: ${t} 📅`, body: `Saat ${time}` }),
+    reunionMemory: () => ({ title: 'Buluşmanız nasıl geçti? 💗', body: 'Bu günü unutmamak için bir anı ekleyin.' }),
     eventToday: (t) => ({ title: `Bugün: ${t} 📅`, body: 'Takvimdeki planınızı unutmayın.' }),
     partnerBirthdayWeek: () => ({ title: 'Sevgilinin doğum gününe 1 hafta kaldı 🎂', body: 'Sürpriz için hâlâ vaktin var.' }),
     partnerBirthdayTomorrow: () => ({ title: 'Yarın sevgilinin doğum günü 🎂', body: 'Hazır mısın?' }),
@@ -183,6 +184,7 @@ const TEXTS = {
     countdowns: (t) => ({ title: 'Your love added a new special day 🎈', body: t || '' }),
     watchlist: (t) => ({ title: 'Your love added to the watchlist 🎬', body: t || '' }),
     eventSoon: (t, time) => ({ title: `In 1 hour: ${t} 📅`, body: `At ${time}` }),
+    reunionMemory: () => ({ title: 'How did your reunion go? 💗', body: 'Add a memory so you never forget this day.' }),
     eventToday: (t) => ({ title: `Today: ${t} 📅`, body: "Don't forget your plan on the calendar." }),
     partnerBirthdayWeek: () => ({ title: "Your love's birthday is in a week 🎂", body: "There's still time for a surprise." }),
     partnerBirthdayTomorrow: () => ({ title: "Your love's birthday is tomorrow 🎂", body: 'Are you ready?' }),
@@ -511,6 +513,7 @@ const TYPE_CATEGORY = {
   reunion: 'plans',
   reminder: 'reminders',
   event_reminder: 'reminders',
+  reunion_memory: 'reminders',
   celebration: 'celebrations',
   nudge: 'dailyQuestion',
   reaction_answer: 'dailyQuestion',
@@ -602,6 +605,16 @@ function eventReminderDue(eventIso, local, leadMin = EVENT_LEAD_MIN, windowMin =
   const nowMs = Date.parse(`${local.day}T${pad(local.hour)}:${pad(local.minute || 0)}:00Z`);
   const diffMin = (wallClockMs(eventIso) - nowMs) / 60000;
   return Number.isFinite(diffMin) && diffMin > leadMin - windowMin && diffMin <= leadMin;
+}
+
+const REUNION_MEMORY_DELAY_MIN = 120;
+
+/**
+ * Buluşma saatinden 2 saat sonra (üyenin kendi duvar saatiyle) true; 15
+ * dakikada bir çalışan notifyEventReminders her buluşmayı bir kez yakalar.
+ */
+function reunionMemoryDue(reunionIso, local) {
+  return eventReminderDue(reunionIso, local, -REUNION_MEMORY_DELAY_MIN, EVENT_WINDOW_MIN);
 }
 
 /** "14:30" */
@@ -751,6 +764,7 @@ module.exports = {
   shouldNotify,
   isTimedEvent,
   eventReminderDue,
+  reunionMemoryDue,
   eventTimeText,
   eventQueryRange,
   birthdayReminderFor,

@@ -86,11 +86,17 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 36),
-                const SizedBox(height: 12),
-                Text(
-                  planName,
-                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 36),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        planName,
+                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
                 ),
                 if (subscription?.isTrial ?? false) ...[
                   const SizedBox(height: 6),

@@ -304,7 +304,7 @@ class ProfileSettingsScreen extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           user.isPaired
-                              ? '${l10n.text('connected_with')} ${user.partnerName ?? "Partner"}'
+                              ? l10n.textf('profile_paired_with', {'name': user.partnerName ?? l10n.text('partner_fallback')})
                               : l10n.text('unpaired_warning'),
                           style: TextStyle(
                             color: user.isPaired ? AppColors.accentTeal : AppColors.primary,

@@ -11,6 +11,7 @@ import '../../../core/widgets/empty_state_card.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../../../core/widgets/undo_snackbar.dart';
 import '../../../core/widgets/dialog_actions.dart';
+import '../../../core/widgets/form_dialog.dart';
 
 /// Ortak film / dizi listesi: Planlar ekranının dördüncü sekmesi.
 /// Veriler [TogetherProvider] içinde (`couples/{id}/watchlist`).
@@ -28,8 +29,9 @@ class WatchlistTab extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          return AlertDialog(
-            title: Text(l10n.text(editing == null ? 'add_to_watchlist' : 'watch_edit_title')),
+          return FormDialog(
+            icon: Icons.movie_rounded,
+            title: l10n.text(editing == null ? 'add_to_watchlist' : 'watch_edit_title'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

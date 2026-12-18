@@ -16,6 +16,7 @@ import '../../../core/providers/reactions_provider.dart';
 import '../../../core/widgets/reaction_bar.dart';
 import '../../../core/constants/text_limits.dart';
 import '../../../core/widgets/dialog_actions.dart';
+import '../../../core/widgets/form_dialog.dart';
 
 class DreamsScreen extends StatefulWidget {
   const DreamsScreen({super.key});
@@ -78,6 +79,8 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
           content: Text(_t.text('dream_completed_snack')),
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 6),
+          // A SnackBar with an action stays until tapped unless told otherwise.
+          persist: false,
           action: SnackBarAction(label: _t.text('dream_save_as_memory'), onPressed: () => _saveDreamAsMemory(item)),
         ),
       );
@@ -116,20 +119,9 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-            title: Row(
-              children: [
-                const Icon(Icons.auto_awesome_rounded, color: AppColors.primary, size: 22),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    _t.text(editing == null ? 'dreams_add_dream' : 'dream_edit_title'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                  ),
-                ),
-              ],
-            ),
+          return FormDialog(
+            icon: Icons.auto_awesome_rounded,
+            title: _t.text(editing == null ? 'dreams_add_dream' : 'dream_edit_title'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -239,22 +231,9 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-            title: Row(
-              children: [
-                Icon(
-                  isCapsule ? Icons.lock_clock_rounded : Icons.edit_note_rounded,
-                  color: AppColors.primary,
-                  size: 22,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  _t.text(isCapsule ? 'note_capsule_title' : 'note_plain_title'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-                ),
-              ],
-            ),
+          return FormDialog(
+            icon: isCapsule ? Icons.lock_clock_rounded : Icons.edit_note_rounded,
+            title: _t.text(isCapsule ? 'note_capsule_title' : 'note_plain_title'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

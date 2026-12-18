@@ -17,6 +17,7 @@ import '../calendar_entries.dart';
 import '../widgets/month_calendar.dart';
 import '../widgets/watchlist_tab.dart';
 import '../../../core/widgets/dialog_actions.dart';
+import '../../../core/widgets/form_dialog.dart';
 
 class PlansScreen extends StatefulWidget {
   const PlansScreen({super.key});
@@ -118,8 +119,9 @@ class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          return AlertDialog(
-            title: Text(_t.text('add_event')),
+          return FormDialog(
+            icon: Icons.event_rounded,
+            title: _t.text('add_event'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -216,9 +218,9 @@ class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          return AlertDialog(
-            scrollable: true,
-            title: Text(_t.text('add_task')),
+          return FormDialog(
+            icon: Icons.task_alt_rounded,
+            title: _t.text('add_task'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -300,9 +302,9 @@ class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          return AlertDialog(
-            scrollable: true,
-            title: Text(_t.text('add_shopping_item')),
+          return FormDialog(
+            icon: Icons.shopping_basket_rounded,
+            title: _t.text('add_shopping_item'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

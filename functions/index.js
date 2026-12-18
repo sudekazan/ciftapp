@@ -545,6 +545,32 @@ exports.notifyEventReminders = onSchedule(
         ).catch((e) => logger.warn('event reminder failed', { couple: coupleRef.id, e: String(e) }));
       }
     }
+
+    // Buluşmadan 2 saat sonra "nasıl geçti?" bildirimi, anı eklemeye çağırır.
+    // Buluşma tarihi de yerel saatle yazıldığı için aralık 2 saat geriye kaydırılır.
+    const reunionRange = h.eventQueryRange(now - 2 * 60 * 60 * 1000);
+    const reunions = await db
+      .collection('couples')
+      .where('reunionDate', '>=', reunionRange.from)
+      .where('reunionDate', '<', reunionRange.to)
+      .get();
+    for (const doc of reunions.docs) {
+      const couple = doc.data();
+      for (const uid of Array.isArray(couple.memberIds) ? couple.memberIds : []) {
+        if (!h.reunionMemoryDue(couple.reunionDate, h.localNow(couple, uid, now))) continue;
+        await sendToMember(
+          couple,
+          uid,
+          h.message(h.langOf(couple, uid), 'reunionMemory'),
+          {
+            type: 'reunion_memory',
+            date: couple.reunionDate.slice(0, 10),
+            ...(couple.reunionLocation ? { location: String(couple.reunionLocation) } : {}),
+          },
+          `${doc.id}-reunion-memory`,
+        ).catch((e) => logger.warn('reunion memory push failed', { couple: doc.id, e: String(e) }));
+      }
+    }
   },
 );
 

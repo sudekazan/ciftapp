@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'dart:async';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_links.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/models/memory_item.dart';
 import '../../../core/models/relationship_mode.dart';
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/providers/memories_provider.dart';
 import '../../../core/services/account_service.dart';
 import '../../../core/services/couple_sync_service.dart';
 import '../../../core/services/invite_service.dart';
@@ -27,6 +30,12 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
   final TextEditingController _partnerCodeController = TextEditingController();
   DateTime _startDate = DateTime.now().subtract(const Duration(days: 365));
   RelationshipMode _selectedMode = RelationshipMode.longDistance;
+  DateTime? _birthday;
+  DateTime? _metDate;
+
+  /// Joining with the partner's code: their space already holds the couple's
+  /// dates and mode, so those steps are not shown.
+  bool _skippedDates = false;
 
   // Selected path: 'have_code' or 'create_new'
   String _pathChoice = 'create_new';
@@ -72,6 +81,13 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
       );
       return;
     }
+    if (_pathChoice == 'have_code') {
+      setState(() {
+        _skippedDates = true;
+        _currentStep = 3;
+      });
+      return;
+    }
     setState(() => _currentStep = 1);
   }
 
@@ -89,7 +105,14 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
       initialDate: _startDate,
       firstDate: DateTime(1980),
       lastDate: DateTime.now(),
-      builder: (context, child) {
+      builder: _pickerTheme,
+    );
+    if (picked != null) {
+      setState(() => _startDate = picked);
+    }
+  }
+
+  Widget _pickerTheme(BuildContext context, Widget? child) {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: ColorScheme.light(
@@ -101,14 +124,18 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
           ),
           child: child!,
         );
-      },
-    );
-    if (picked != null) {
-      setState(() => _startDate = picked);
-    }
   }
 
   Future<void> _finishSetup() async {
+    // Skipped the date step for an invite link, then chose to start a new
+    // space after all: the dates are needed now.
+    if (_pathChoice == 'create_new' && _skippedDates) {
+      setState(() {
+        _skippedDates = false;
+        _currentStep = 1;
+      });
+      return;
+    }
     if (!_consentAccepted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -121,6 +148,7 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
 
     final name = _nameController.text.trim().isEmpty ? _t.text('default_my_name') : _nameController.text.trim();
     final appState = Provider.of<AppStateProvider>(context, listen: false);
+    final memories = Provider.of<MemoriesProvider>(context, listen: false);
 
     setState(() => _isLoading = true);
 
@@ -143,7 +171,8 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
         name: name,
         mode: _selectedMode,
         partnerCode: partnerCode,
-        startDate: _startDate,
+        // The partner who joins takes the start date of the space they join.
+        startDate: partnerCode == null ? _startDate : null,
       );
     } on PairingException catch (e) {
       if (!mounted) return;
@@ -155,6 +184,18 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
         ),
       );
       return;
+    }
+
+    if (_birthday != null) unawaited(appState.setMyBirthday(_birthday));
+    // The partner who joins uses the dates of the space they join.
+    final met = _metDate;
+    if (met != null && partnerCode == null) {
+      memories.addCountdown(
+        titleTr: AppLocalizations(const Locale('tr')).text('special_met_title'),
+        titleEn: AppLocalizations(const Locale('en')).text('special_met_title'),
+        targetDate: DateTime(met.year, met.month, met.day),
+        repeat: CountdownRepeat.yearly,
+      );
     }
 
     // MaterialApp.home switches to the main screen on its own. Pushing it here
@@ -218,7 +259,12 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
 
             // Step Content
             Expanded(
-              child: _buildCurrentStep(theme, isDark, appState),
+              // A new scroll position per step: otherwise a step opened
+              // scrolled down as far as the previous one was.
+              child: KeyedSubtree(
+                key: ValueKey(_currentStep),
+                child: _buildCurrentStep(theme, isDark, appState),
+              ),
             ),
           ],
         ),
@@ -227,12 +273,19 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
   }
 
   Widget _buildStepIndicator(bool isDark, AppStateProvider appState) {
-    final steps = [
-      {'label': _t.text('setup_step1_label'), 'icon': Icons.person_rounded},
-      {'label': _t.text('setup_step2_label'), 'icon': Icons.calendar_month_rounded},
-      {'label': _t.text('setup_step3_label'), 'icon': Icons.public_rounded},
-      {'label': _t.text('setup_step4_label'), 'icon': Icons.favorite_rounded},
-    ];
+    // Joining with a code has two steps: name, then the code.
+    final steps = _skippedDates
+        ? [
+            {'label': _t.text('setup_step_name_short'), 'icon': Icons.person_rounded},
+            {'label': _t.text('setup_step_join_short'), 'icon': Icons.favorite_rounded},
+          ]
+        : [
+            {'label': _t.text('setup_step1_label'), 'icon': Icons.person_rounded},
+            {'label': _t.text('setup_step2_label'), 'icon': Icons.calendar_month_rounded},
+            {'label': _t.text('setup_step3_label'), 'icon': Icons.public_rounded},
+            {'label': _t.text('setup_step4_label'), 'icon': Icons.favorite_rounded},
+          ];
+    final shownStep = _skippedDates ? (_currentStep == 0 ? 0 : 1) : _currentStep;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -279,8 +332,8 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
           const SizedBox(height: 10),
           Row(
             children: List.generate(steps.length, (index) {
-              final isCompleted = _currentStep > index;
-              final isCurrent = _currentStep == index;
+              final isCompleted = shownStep > index;
+              final isCurrent = shownStep == index;
               final color = isCurrent || isCompleted
                   ? AppColors.primary
                   : (isDark ? AppColors.darkDivider : AppColors.divider);
@@ -483,7 +536,20 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 48),
+          const SizedBox(height: 16),
+          _buildOptionalDateTile(
+            icon: Icons.cake_rounded,
+            label: _t.text('setup_birthday_label'),
+            help: _t.text('setup_birthday_help'),
+            value: _birthday,
+            onPick: _pickBirthday,
+            onClear: () => setState(() => _birthday = null),
+            theme: theme,
+            isDark: isDark,
+          ),
+          const SizedBox(height: 16),
+          _buildHaveCodeCard(theme, isDark),
+          const SizedBox(height: 32),
 
           // Next Button to Step 2
           ElevatedButton(
@@ -491,7 +557,12 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(_t.text('setup_next_date')),
+                Flexible(
+                  child: Text(
+                    _t.text(_pathChoice == 'have_code' ? 'setup_next_join' : 'setup_next_date'),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 const Icon(Icons.arrow_forward_rounded, size: 18),
               ],
@@ -671,6 +742,17 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+          _buildOptionalDateTile(
+            icon: Icons.auto_awesome_rounded,
+            label: _t.text('setup_met_label'),
+            help: _t.text('setup_met_help'),
+            value: _metDate,
+            onPick: _pickMetDate,
+            onClear: () => setState(() => _metDate = null),
+            theme: theme,
+            isDark: isDark,
           ),
           const SizedBox(height: 20),
 
@@ -972,6 +1054,168 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
     );
   }
 
+  /// Step 1: a partner who already has the invite code enters it here and
+  /// skips the date and mode steps; those come from the partner's space.
+  Widget _buildHaveCodeCard(ThemeData theme, bool isDark) {
+    final selected = _pathChoice == 'have_code';
+    return Material(
+      color: isDark ? AppColors.darkSurface : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => setState(() => _pathChoice = selected ? 'create_new' : 'have_code'),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.primary.withValues(alpha: 0.3),
+              width: selected ? 2 : 1.5,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _t.text('setup_have_code_title'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(left: 34),
+                child: Text(
+                  _t.text('setup_have_code_step1_sub'),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textSecondaryOf(context)),
+                ),
+              ),
+              if (selected) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _partnerCodeController,
+                  textCapitalization: TextCapitalization.characters,
+                  onSubmitted: (_) => _goToStep2Date(),
+                  decoration: InputDecoration(
+                    hintText: _t.text('setup_code_hint'),
+                    prefixIcon: const Icon(Icons.vpn_key_rounded, color: AppColors.primary),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<DateTime?> _showPicker({required DateTime initial, required DateTime first}) {
+    final now = DateTime.now();
+    return showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: now,
+      builder: _pickerTheme,
+    );
+  }
+
+  Future<void> _pickBirthday() async {
+    final now = DateTime.now();
+    final picked = await _showPicker(
+      initial: _birthday ?? DateTime(now.year - 25, now.month, now.day),
+      first: DateTime(1920),
+    );
+    if (picked != null && mounted) setState(() => _birthday = picked);
+  }
+
+  Future<void> _pickMetDate() async {
+    final picked = await _showPicker(initial: _metDate ?? _startDate, first: DateTime(1980));
+    if (picked != null && mounted) setState(() => _metDate = picked);
+  }
+
+  /// A date the user may leave empty: birthday on step 1, the day the couple
+  /// met on step 2.
+  Widget _buildOptionalDateTile({
+    required IconData icon,
+    required String label,
+    required String help,
+    required DateTime? value,
+    required VoidCallback onPick,
+    required VoidCallback onClear,
+    required ThemeData theme,
+    required bool isDark,
+  }) {
+    final lang = Localizations.localeOf(context).languageCode;
+    return Material(
+      color: isDark ? AppColors.darkSurface : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onPick,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3), width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: AppColors.primary, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value == null ? help : DateFormat('d MMMM yyyy', lang).format(value),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.textSecondaryOf(context)),
+                    ),
+                  ],
+                ),
+              ),
+              if (value == null)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Icon(Icons.calendar_month_rounded, color: AppColors.primary, size: 20),
+                )
+              else
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  tooltip: _t.text('setup_date_clear'),
+                  onPressed: onClear,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildQuickDateChip(String label, DateTime targetDate) {
     final isSelected = _startDate.year == targetDate.year &&
         _startDate.month == targetDate.month &&
@@ -1011,12 +1255,12 @@ class _InitialSetupScreenState extends State<InitialSetupScreen> {
             children: [
               IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => setState(() => _currentStep = 2),
+                onPressed: () => setState(() => _currentStep = _skippedDates ? 0 : 2),
                 tooltip: _t.text('setup_back'),
               ),
               const SizedBox(width: 4),
               Text(
-                _t.text('setup_step4_header'),
+                _t.text(_skippedDates ? 'setup_join_header' : 'setup_step4_header'),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,

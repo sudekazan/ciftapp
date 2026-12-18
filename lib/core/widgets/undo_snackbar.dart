@@ -9,6 +9,9 @@ void showUndoSnackBar(BuildContext context, VoidCallback onUndo, {String? messag
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(message ?? l10n.text('item_deleted')),
+      duration: const Duration(seconds: 6),
+      // A SnackBar with an action stays until tapped unless told otherwise.
+      persist: false,
       action: SnackBarAction(label: l10n.text('undo'), onPressed: onUndo),
     ));
 }

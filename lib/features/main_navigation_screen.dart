@@ -22,6 +22,7 @@ import '../core/services/purchase_service.dart';
 import 'dreams/screens/dreams_screen.dart';
 import 'home/screens/home_screen.dart';
 import 'memories/screens/memories_screen.dart';
+import 'memories/screens/add_memory_screen.dart';
 import 'memories/screens/memory_detail_screen.dart';
 import 'plans/screens/plans_screen.dart';
 import 'profile/widgets/account_backup_card.dart';
@@ -42,7 +43,7 @@ class MainNavigationScreen extends StatefulWidget {
         'daily_question' || 'nudge' || 'reaction_answer' => 0,
         'note' || 'bucket' || 'reaction_note' => 1,
         'events' || 'tasks' || 'shopping' || 'event_reminder' || 'task_done' || 'shopping_done' || 'watchlist' => 2,
-        'memory' || 'countdowns' || 'reaction_memory' => 3,
+        'memory' || 'countdowns' || 'reaction_memory' || 'reunion_memory' => 3,
         _ => null,
       };
 
@@ -123,6 +124,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     setState(() => _currentIndex = tab);
     final plansTab = MainNavigationScreen.plansTabForNotification(type);
     if (plansTab != null) PlansScreen.openTab.value = plansTab;
+    if (type == 'reunion_memory') {
+      // "How did your reunion go?": straight to a new memory of that day.
+      final location = data['location'] as String?;
+      openAddMemory(
+        context,
+        date: DateTime.tryParse(data['date'] as String? ?? ''),
+        location: (location == null || location.isEmpty) ? null : location,
+      );
+      return;
+    }
     final detail = _detailScreenFor(type, data);
     if (detail != null) nav.push(MaterialPageRoute(builder: (_) => detail));
   }

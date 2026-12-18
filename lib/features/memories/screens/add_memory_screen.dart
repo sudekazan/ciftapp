@@ -199,12 +199,11 @@ class _AddMemoryScreenState extends State<AddMemoryScreen> {
     setState(() => _isSaving = true);
 
     try {
-      final persistedPaths = <String>[];
-      for (final path in _selectedImageUrls) {
-        persistedPaths.add(path.startsWith('http')
-            ? path
-            : await PhotoStorage.persist(path, coupleId: memoriesProvider.coupleId));
-      }
+      // Upload all photos at the same time instead of one after another;
+      // Future.wait keeps the original order.
+      final persistedPaths = await Future.wait(_selectedImageUrls.map((path) => path.startsWith('http')
+          ? Future.value(path)
+          : PhotoStorage.persist(path, coupleId: memoriesProvider.coupleId)));
 
       final location = _locationController.text.trim().isNotEmpty ? _locationController.text.trim() : null;
       final editing = widget.editing;

@@ -49,13 +49,19 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap "Bir Sonraki Adım: Başlangıç Tarihimiz"
-    await tester.tap(find.text('Bir Sonraki Adım: Başlangıç Tarihimiz'));
+    // Step 1 also asks for the birthday (optional), which can push the button down.
+    expect(find.text('Doğum tarihin'), findsOneWidget);
+    final nextBtnStep1 = find.text('Bir Sonraki Adım: Başlangıç Tarihimiz');
+    await tester.ensureVisible(nextBtnStep1);
+    await tester.pumpAndSettle();
+    await tester.tap(nextBtnStep1);
     await tester.pumpAndSettle();
 
     // Step 2: Verify Start Date step is active
     expect(find.text('2. Tarihimiz'), findsOneWidget);
     expect(find.text('Birlikte Olmaya Başladığımız Tarih 💍'), findsOneWidget);
     expect(find.textContaining('Gününüz'), findsWidgets);
+    expect(find.text('Tanıştığımız gün'), findsOneWidget);
 
     // Tap "Bir Sonraki Adım: İlişki Modumuz"
     final nextBtnStep2 = find.text('Bir Sonraki Adım: İlişki Modumuz');
@@ -80,6 +86,34 @@ void main() {
     // Step 4: Verify Pairing space step is active
     expect(find.text('4. Çift Alanı'), findsOneWidget);
     expect(find.text('Çift Alanınızı Başlatalım ✨'), findsOneWidget);
+  });
+
+  testWidgets('with the partner\'s code, setup skips the date and mode steps', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'ciftapp_setup_completed': false, 'ciftapp_language': 'tr'});
+    await tester.pumpWidget(MultiProvider(providers: appProviders(), child: const CiftApp()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Deniz');
+    final codeCard = find.text('Partnerimin Davet Kodu Var 🔑');
+    await tester.ensureVisible(codeCard);
+    await tester.tap(codeCard);
+    await tester.pumpAndSettle();
+
+    final next = find.text('Kodla Devam Et');
+    await tester.ensureVisible(next);
+    await tester.pumpAndSettle();
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+
+    // Straight to the last step, shown as step 2 of 2.
+    expect(find.text('2. Katıl'), findsOneWidget);
+    expect(find.text('2. Tarihimiz'), findsNothing);
+    expect(find.text('Çift Alanınızı Başlatalım ✨'), findsOneWidget);
+
+    // Back returns to the name step, not to the skipped ones.
+    await tester.tap(find.byTooltip('Geri'));
+    await tester.pumpAndSettle();
+    expect(find.text('Seni nasıl çağıralım?'), findsOneWidget);
   });
 
   // The home screen has live clocks, so pump fixed durations instead of settling.

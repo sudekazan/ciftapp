@@ -12,6 +12,7 @@ import '../../../core/providers/memories_provider.dart';
 import '../../memories/screens/add_memory_screen.dart';
 import '../../../core/constants/text_limits.dart';
 import '../../../core/widgets/dialog_actions.dart';
+import '../../../core/widgets/form_dialog.dart';
 
 class CountdownHeroCard extends StatefulWidget {
   final VoidCallback? onOpenPlans;
@@ -81,21 +82,9 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
-          return AlertDialog(
-            scrollable: true,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Row(
-              children: [
-                Icon(Icons.flight_takeoff_rounded, color: AppColors.primary, size: 22),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _t.text('reunion_edit_title'),
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
+          return FormDialog(
+            icon: Icons.flight_takeoff_rounded,
+            title: _t.text('reunion_edit_title'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
