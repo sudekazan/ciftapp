@@ -78,9 +78,9 @@
 11. ✅ **Gizlilik manifestosu App Privacy beyanıyla aynı değildi** — `cb86124`
     **Yapılan:** E-posta adresi ve doğum günü için "Diğer veri" eklendi (kullanıcıyla ilişkili, takip yok, amaç uygulama işlevi).
 
-12. ⏳ **Destek e-postasının alan adında MX kaydı yok** — sende
+12. ✅ **Destek e-postasının alan adında MX kaydı yok**
     `lib/core/constants/app_links.dart:11`
-    **Karar:** Adres aynı kalacak (`destek@yanyana.app`). `yanyana.app` için e-posta yönlendirmesini sen kuracaksın (ör. Cloudflare Email Routing ya da alan adı firmanın yönlendirmesi). Kurulana kadar uygulamadaki "Destek" düğmesi ve gizlilik politikasındaki adres e-posta almıyor.
+    **Karar (2026-12-18):** `destek@yanyana.app` diye bir adres yok; uygulamada ve `docs/` sayfalarında destek adresi `sudekazan1907@gmail.com` oldu.
 
 ### Arayüz
 13. ✅ **Klavye açıkken kaydırılamayan diyaloglar** — `cb86124`
@@ -220,7 +220,7 @@ Bu bölümdeki değişiklikler `a0c56f6` commit'inde; **push edilmedi**.
 - [ ] APNs anahtarı Firebase Cloud Messaging'e yüklü.
 
 ### Diğer
-- [ ] `yanyana.app` için e-posta yönlendirmesini kur; `destek@yanyana.app`'e deneme e-postası gönder (bkz. 12).
+- [x] Destek adresi `sudekazan1907@gmail.com` olarak değiştirildi (bkz. 12).
 
 ### Telefonda denenmesi gerekenler (TestFlight)
 - [ ] Kurulum → hemen hesap silme → kurulum ekranına dönüyor mu (bkz. 3).

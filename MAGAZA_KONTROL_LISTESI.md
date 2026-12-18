@@ -15,7 +15,7 @@ gizli anahtarlar, App Check, Apple/Google girişi) için `README.md` > "Yayın �
 - [ ] Uygulama açıklamasına Kullanım Şartları/EULA ve Gizlilik bağlantıları eklendi:
   - https://sudekazan.github.io/ciftapp/terms.html
   - https://sudekazan.github.io/ciftapp/privacy.html
-- [ ] Destek URL'si (https://sudekazan.github.io/ciftapp/support.html) ve `destek@yanyana.app` gerçekten çalışıyor
+- [ ] Destek URL'si (https://sudekazan.github.io/ciftapp/support.html) ve `sudekazan1907@gmail.com` gerçekten çalışıyor
 - [ ] Yaş derecelendirmesi 18+ (Override to Higher Age Rating) ile uygulama ve gizlilik metniyle tutarlı
 - [ ] App Privacy etiketleri (aşağıdaki tabloyla ve `ios/Runner/PrivacyInfo.xcprivacy` ile aynı)
 - [ ] İnceleme notu: iki test cihazı/hesabıyla eşleşme nasıl denenir (inceleme ekibi tek cihazla deniyor; davet kodu

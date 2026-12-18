@@ -8,7 +8,7 @@ class AppLinks {
 
   static const String privacyPolicy = 'https://sudekazan.github.io/ciftapp/privacy.html';
   static const String termsOfUse = 'https://sudekazan.github.io/ciftapp/terms.html';
-  static const String supportEmail = 'destek@yanyana.app';
+  static const String supportEmail = 'sudekazan1907@gmail.com';
 
   /// Invite page with the code and store buttons (docs/davet.html).
   static String inviteUrl(String code) => 'https://sudekazan.github.io/ciftapp/davet.html?kod=$code';
