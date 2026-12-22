@@ -415,3 +415,51 @@ test('countdownReminderFor: one-off and yearly days a day ahead, weekly and mont
   assert.equal(h.countdownReminderFor(weekly, '2026-03-06'), null);
   assert.equal(h.countdownReminderFor(weekly, '2026-03-14'), null);
 });
+
+test('on this day: newest earlier-year memory of today, with how many more', () => {
+  const memories = [
+    { id: 'm1', title: 'Kapadokya', date: '2024-12-22T09:00:00.000' },
+    { id: 'm2', title: 'İlk kar', date: '2025-12-22T18:30:00.000' },
+    { id: 'm3', title: 'Bugün', date: '2026-12-22T10:00:00.000' }, // bu yıl: sayılmaz
+    { id: 'm4', title: 'Ertesi gün', date: '2025-12-23T10:00:00.000' },
+  ];
+  assert.deepEqual(h.onThisDayFor(memories, '2026-12-22'), { id: 'm2', title: 'İlk kar', years: 1, more: 1 });
+  assert.equal(h.onThisDayFor(memories, '2026-12-24'), null);
+  assert.equal(h.onThisDayFor([], '2026-12-22'), null);
+  assert.equal(h.onThisDayFor([{ id: 'x', title: 'Bozuk' }], '2026-12-22'), null);
+  // 29 Şubat anısı artık yıl olmayan yıllarda 28 Şubat'ta hatırlanır.
+  const leap = [{ id: 'l', title: 'Artık gün', date: '2024-02-29T12:00:00.000' }];
+  assert.equal(h.onThisDayFor(leap, '2027-02-28').years, 3);
+  assert.equal(h.onThisDayFor(leap, '2028-02-28'), null);
+  assert.equal(h.onThisDayFor(leap, '2028-02-29').years, 4);
+});
+
+test('on this day messages say how long ago and count the rest', () => {
+  assert.deepEqual(h.message('tr', 'onThisDay', 2, 'Kapadokya', 0), { title: '2 yıl önce bugün 📸', body: 'Kapadokya' });
+  assert.equal(h.message('tr', 'onThisDay', 1, 'Kapadokya', 2).body, 'Kapadokya (+2 anı daha)');
+  assert.equal(h.message('en', 'onThisDay', 1, 'Cappadocia', 0).title, '1 year ago today 📸');
+  assert.equal(h.message('en', 'onThisDay', 3, 'Cappadocia', 1).body, 'Cappadocia (+1 more)');
+});
+
+test('on this day pushes follow the memories setting', () => {
+  const noon = Date.parse('2026-06-10T09:00:00Z');
+  const off = { ...couple, notifPrefs: { a: { off: ['memories'] } } };
+  assert.equal(h.shouldNotify(off, 'a', 'on_this_day', noon), false);
+  assert.equal(h.shouldNotify(couple, 'a', 'on_this_day', noon), true);
+});
+
+test('on this day reads only today\'s date in earlier years', () => {
+  const r = h.onThisDayRanges('2026-12-22', '2024-02-14T00:00:00.000');
+  assert.equal(r.length, 7); // 2025 … 2019: başlangıçtan 5 yıl öncesine kadar
+  assert.deepEqual(r[0], { from: '2025-12-22', to: '2025-12-22\uffff' });
+  assert.equal(r[6].from, '2019-12-22');
+  const inRange = (d, x) => d >= x.from && d < x.to;
+  assert.equal(inRange('2025-12-22T18:30:00.000', r[0]), true);
+  assert.equal(inRange('2025-12-23T00:00:00.000', r[0]), false);
+  assert.equal(inRange('2025-12-21T23:59:00.000', r[0]), false);
+  // Artık yıl olmayan yılın 28 Şubat'ı 29 Şubat anılarını da kapsar.
+  const feb = h.onThisDayRanges('2027-02-28', '2020-01-01');
+  assert.equal(inRange('2024-02-29T12:00:00.000', feb.find((x) => x.from.startsWith('2024'))), true);
+  assert.equal(h.onThisDayRanges('2026-12-22', undefined).length, 10);
+  assert.deepEqual(h.onThisDayRanges(null, '2024-02-14'), []);
+});

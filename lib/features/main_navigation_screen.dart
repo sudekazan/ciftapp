@@ -43,7 +43,7 @@ class MainNavigationScreen extends StatefulWidget {
         'daily_question' || 'nudge' || 'reaction_answer' => 0,
         'note' || 'bucket' || 'reaction_note' => 1,
         'events' || 'tasks' || 'shopping' || 'event_reminder' || 'task_done' || 'shopping_done' || 'watchlist' => 2,
-        'memory' || 'countdowns' || 'reaction_memory' || 'reunion_memory' => 3,
+        'memory' || 'countdowns' || 'reaction_memory' || 'reunion_memory' || 'on_this_day' => 3,
         _ => null,
       };
 
@@ -140,7 +140,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
 
   Widget? _detailScreenFor(String? type, Map<String, dynamic> data) {
     switch (type) {
-      case 'memory' || 'reaction_memory':
+      case 'memory' || 'reaction_memory' || 'on_this_day':
         final id = (data['memoryId'] ?? data['targetId']) as String?;
         // Not synced yet (or deleted): the Memories tab is enough.
         final memory = id == null

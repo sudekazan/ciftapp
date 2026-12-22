@@ -123,6 +123,7 @@ const TEXTS = {
     eventSoon: (t, time) => ({ title: `1 saat sonra: ${t} 📅`, body: `Saat ${time}` }),
     reunionMemory: () => ({ title: 'Buluşmanız nasıl geçti? 💗', body: 'Bu günü unutmamak için bir anı ekleyin.' }),
     eventToday: (t) => ({ title: `Bugün: ${t} 📅`, body: 'Takvimdeki planınızı unutmayın.' }),
+    onThisDay: (years, t, more) => ({ title: `${years} yıl önce bugün 📸`, body: more > 0 ? `${t} (+${more} anı daha)` : t }),
     partnerBirthdayWeek: () => ({ title: 'Sevgilinin doğum gününe 1 hafta kaldı 🎂', body: 'Sürpriz için hâlâ vaktin var.' }),
     partnerBirthdayTomorrow: () => ({ title: 'Yarın sevgilinin doğum günü 🎂', body: 'Hazır mısın?' }),
     partnerBirthdayToday: () => ({ title: 'Bugün sevgilinin doğum günü! 🎉', body: 'Onu kutlamayı unutma 💗' }),
@@ -186,6 +187,10 @@ const TEXTS = {
     eventSoon: (t, time) => ({ title: `In 1 hour: ${t} 📅`, body: `At ${time}` }),
     reunionMemory: () => ({ title: 'How did your reunion go? 💗', body: 'Add a memory so you never forget this day.' }),
     eventToday: (t) => ({ title: `Today: ${t} 📅`, body: "Don't forget your plan on the calendar." }),
+    onThisDay: (years, t, more) => ({
+      title: years === 1 ? '1 year ago today 📸' : `${years} years ago today 📸`,
+      body: more > 0 ? `${t} (+${more} more)` : t,
+    }),
     partnerBirthdayWeek: () => ({ title: "Your love's birthday is in a week 🎂", body: "There's still time for a surprise." }),
     partnerBirthdayTomorrow: () => ({ title: "Your love's birthday is tomorrow 🎂", body: 'Are you ready?' }),
     partnerBirthdayToday: () => ({ title: "It's your love's birthday today! 🎉", body: "Don't forget to celebrate them 💗" }),
@@ -518,6 +523,7 @@ const TYPE_CATEGORY = {
   nudge: 'dailyQuestion',
   reaction_answer: 'dailyQuestion',
   reaction_memory: 'memories',
+  on_this_day: 'memories',
   reaction_note: 'notes',
   task_done: 'completed',
   shopping_done: 'completed',
@@ -649,6 +655,42 @@ function birthdayInYear(birthDay, year) {
   return `${year}-${mmdd}`;
 }
 
+/**
+ * "Geçmiş yıllarda bugün": önceki yıllarda bugünkü tarihe denk gelen anılar
+ * (29 Şubat artık yıl olmayan yıllarda 28 Şubat'ta, uygulamadaki kartla aynı).
+ * En yenisi, kaç yıl önce olduğu ve kalan anı sayısı; yoksa null.
+ */
+function onThisDayFor(memories, today) {
+  if (!today || !Array.isArray(memories)) return null;
+  const year = Number(today.slice(0, 4));
+  const hits = memories
+    .map((m) => ({ m, day: dayOf(m && m.date) }))
+    .filter(({ day }) => day && Number(day.slice(0, 4)) < year && birthdayInYear(day, year) === today)
+    .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  if (hits.length === 0) return null;
+  const { m, day } = hits[0];
+  return { id: m.id, title: m.title || '', years: year - Number(day.slice(0, 4)), more: hits.length - 1 };
+}
+
+/**
+ * "Geçmiş yıllarda bugün" için okunacak tarih aralıkları: önceki her yılda
+ * bugünün tarihi (anı tarihleri yerel ISO metni, ör. 2024-12-22T09:00:00.000).
+ * Artık yıl olmayan bir yılın 28 Şubat'ında 29 Şubat anıları da dahildir.
+ * İlişki başlangıcından 5 yıl öncesine kadar (başlangıç yoksa son 10 yıl);
+ * böylece çiftin bütün anıları her gün okunmaz.
+ */
+function onThisDayRanges(today, startDay) {
+  if (!today) return [];
+  const year = Number(today.slice(0, 4));
+  const mmdd = today.slice(5, 10);
+  const startYear = dayOf(startDay) ? Number(startDay.slice(0, 4)) : year - 5;
+  const fromYear = Math.max(Math.min(startYear, year - 1) - 5, year - 50);
+  const lastMmdd = mmdd === '02-28' && !isLeapYear(year) ? '02-29' : mmdd;
+  const ranges = [];
+  for (let y = year - 1; y >= fromYear; y--) ranges.push({ from: `${y}-${mmdd}`, to: `${y}-${lastMmdd}\uffff` });
+  return ranges;
+}
+
 /** Doğum gününe göre bugün: 'today', 'tomorrow', 'week' (7 gün kala) ya da null. */
 function birthdayReminderFor(birthDay, today) {
   if (!dayOf(birthDay) || !today) return null;
@@ -749,6 +791,8 @@ module.exports = {
   localNow,
   reminderFor,
   yearlyReminderFor,
+  onThisDayFor,
+  onThisDayRanges,
   countdownReminderFor,
   shouldPushPulse,
   onlyBookkeepingChanged,

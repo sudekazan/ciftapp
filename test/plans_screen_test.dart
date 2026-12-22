@@ -160,5 +160,6 @@ void main() {
     expect(MainNavigationScreen.tabForNotification('reaction_answer'), 0);
     expect(MainNavigationScreen.tabForNotification('memory'), 3);
     expect(MainNavigationScreen.tabForNotification('countdowns'), 3);
+    expect(MainNavigationScreen.tabForNotification('on_this_day'), 3);
   });
 }

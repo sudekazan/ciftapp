@@ -427,6 +427,15 @@ async function remindCouple(doc, now) {
       .where('date', '<', h.addDays(days[days.length - 1], 1))
       .get()
   ).docs.map((d) => ({ id: d.id, ...d.data() }));
+  // "Geçmiş yıllarda bugün": yalnızca önceki yıllarda üyelerin bugününe denk gelen anılar.
+  const ranges = [...new Set(days)].flatMap((day) => h.onThisDayRanges(day, couple.startDate));
+  const memories = (
+    await Promise.all(
+      ranges.map((r) =>
+        doc.ref.collection('memories').where('date', '>=', r.from).where('date', '<', r.to).select('date', 'title').get(),
+      ),
+    )
+  ).flatMap((snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })));
   const birthdays = couple.birthdays || {};
   const updates = {};
   // Ayrılan partnerin kaydı (istemci bu alana yazamaz, burada temizlenir).
@@ -473,6 +482,16 @@ async function remindCouple(doc, now) {
     for (const msg of messages) {
       await sendToMember(couple, uid, msg, { type: 'reminder' });
     }
+    const past = h.onThisDayFor(memories, day);
+    if (past) {
+      await sendToMember(
+        couple,
+        uid,
+        h.message(lang, 'onThisDay', past.years, past.title, past.more),
+        { type: 'on_this_day', memoryId: past.id },
+        `${doc.id}-on-this-day-${day}`,
+      );
+    }
     updates[`remindedDay.${uid}`] = day;
   }
   await doc.ref.update(updates);
@@ -482,7 +501,8 @@ async function remindCouple(doc, now) {
  * Saat başı çalışır; yerel saati 9 olan her üyeye o günün bildirimlerini
  * gönderir: buluşma ve özel gün (sayaç) hatırlatması bir gün önce ve o gün
  * (haftalık / aylık özel günler yalnızca o gün),
- * eşleşmiş çiftlere yıldönümü / 500 gün / ay dönümü kutlaması.
+ * eşleşmiş çiftlere yıldönümü / 500 gün / ay dönümü kutlaması ve önceki
+ * yıllarda bugüne denk gelen anı ("geçmiş yıllarda bugün").
  * `remindedDay.{uid}` aynı günün tekrar gönderilmesini önler. Çiftler sayfa
  * sayfa okunur ve gruplar halinde paralel işlenir, böylece kullanıcı sayısı
  * arttıkça zaman aşımına düşmez.
