@@ -27,6 +27,8 @@ class AppTheme {
         secondaryContainer: AppColors.secondarySoft,
         surface: AppColors.surface,
         error: Colors.redAccent,
+        outline: AppColors.textMuted,
+        outlineVariant: AppColors.border,
       ),
       textTheme: baseTextTheme.copyWith(
         displayLarge: GoogleFonts.plusJakartaSans(
@@ -130,6 +132,8 @@ class AppTheme {
         secondary: AppColors.secondaryLight,
         surface: AppColors.darkSurface,
         error: Colors.redAccent,
+        outline: AppColors.darkTextSecondary,
+        outlineVariant: AppColors.darkBorder,
       ),
       textTheme: baseTextTheme.copyWith(
         displayLarge: GoogleFonts.plusJakartaSans(

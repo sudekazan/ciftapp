@@ -24,6 +24,8 @@ class AppColors {
   static const Color textSecondary = Color(0xFF637392);
   static const Color textMuted = Color(0xFFB5BAC9);
   static const Color divider = Color(0xFFEDF1F7);
+  // Chip edges and tab-bar lines (Material outlineVariant); without it Flutter draws them black.
+  static const Color border = Color(0xFFE4E9F2);
 
   // Neutrals - Dark Theme
   static const Color darkBackground = Color(0xFF14171F);
@@ -32,6 +34,7 @@ class AppColors {
   static const Color darkTextPrimary = Color(0xFFF7F9FC);
   static const Color darkTextSecondary = Color(0xFF8F9BB3);
   static const Color darkDivider = Color(0xFF2D3548);
+  static const Color darkBorder = Color(0xFF3A4459);
 
   // Secondary text that stays readable in both themes
   static Color textSecondaryOf(BuildContext context) =>
