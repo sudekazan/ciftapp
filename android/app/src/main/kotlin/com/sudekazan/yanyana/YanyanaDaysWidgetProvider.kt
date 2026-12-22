@@ -55,7 +55,10 @@ class YanyanaDaysWidgetProvider : HomeWidgetProvider() {
         val days = daysSince(data.getString("relationship_start_day", null))
         if (days != null) {
             views.setTextViewText(R.id.widget_days, days.toString())
-            views.setTextViewText(R.id.widget_label, data.getString("widget_days_together", null) ?: "")
+            // Singular for 1 ("1 day together"); older app versions only saved the plural.
+            val label = (if (days == 1L) data.getString("widget_day_together", null) else null)
+                ?: data.getString("widget_days_together", null)
+            views.setTextViewText(R.id.widget_label, label ?: "")
             views.setViewVisibility(R.id.widget_days, View.VISIBLE)
             views.setViewVisibility(R.id.widget_label, View.VISIBLE)
         } else {
@@ -65,10 +68,11 @@ class YanyanaDaysWidgetProvider : HomeWidgetProvider() {
 
         val left = reunionDaysLeft(data)
         if (left != null) {
-            val text = if (left == 0L) {
-                data.getString("widget_reunion_today", null)
-            } else {
-                data.getString("widget_reunion_days", null)?.replace("{n}", left.toString())
+            val text = when (left) {
+                0L -> data.getString("widget_reunion_today", null)
+                1L -> data.getString("widget_reunion_day", null)
+                    ?: data.getString("widget_reunion_days", null)?.replace("{n}", "1")
+                else -> data.getString("widget_reunion_days", null)?.replace("{n}", left.toString())
             }
             views.setTextViewText(R.id.widget_reunion, text ?: "")
             views.setViewVisibility(R.id.widget_reunion, if (text.isNullOrEmpty()) View.GONE else View.VISIBLE)

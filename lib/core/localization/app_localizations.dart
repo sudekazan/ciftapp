@@ -741,7 +741,9 @@ class AppLocalizations {
 
       // Ana ekran widget'ı (Android)
       'widget_days_together': 'gün birlikte',
+      'widget_day_together': 'gün birlikte',
       'widget_reunion_days': 'Buluşmaya {n} gün ✈️',
+      'widget_reunion_day': 'Buluşmaya 1 gün ✈️',
       'widget_reunion_today': 'Bugün buluşma günü! 💗',
     },
     'en': {
@@ -1471,7 +1473,9 @@ class AppLocalizations {
 
       // Ana ekran widget'ı (Android)
       'widget_days_together': 'days together',
+      'widget_day_together': 'day together',
       'widget_reunion_days': '{n} days to reunion ✈️',
+      'widget_reunion_day': '1 day to reunion ✈️',
       'widget_reunion_today': 'Reunion today! 💗',
     },
   };

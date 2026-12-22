@@ -1218,6 +1218,9 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _coupleId = null;
     await LocalStore.clearAll();
     await prefs.clear();
+    // Like _syncWidget, not awaited: the platform side may never answer
+    // (no widget installed, tests).
+    unawaited(WidgetSyncService.clear());
     _dataGeneration++;
     _hasCompletedSetup = false;
     _inviteEnsured = false;

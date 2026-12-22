@@ -58,15 +58,56 @@ class WidgetSyncService {
       // The Android widget shows the app's own translations (app language,
       // not the phone language).
       final l10n = AppLocalizations(Locale(language));
-      await HomeWidget.saveWidgetData<String>('widget_days_together', l10n.text('widget_days_together'));
-      await HomeWidget.saveWidgetData<String>('widget_reunion_days', l10n.text('widget_reunion_days'));
-      await HomeWidget.saveWidgetData<String>('widget_reunion_today', l10n.text('widget_reunion_today'));
-      await HomeWidget.updateWidget(
-        iOSName: iOSWidgetKind,
-        qualifiedAndroidName: defaultTargetPlatform == TargetPlatform.android ? androidWidgetProvider : null,
-      );
+      for (final key in _textKeys) {
+        await HomeWidget.saveWidgetData<String>(key, l10n.text(key));
+      }
+      await _refresh();
     } catch (e) {
       debugPrint('WidgetSyncService: sync failed (widget extension may not be set up yet): $e');
     }
   }
+
+  /// Translated texts the Android widget reads (singular forms for 1 day).
+  static const List<String> _textKeys = [
+    'widget_days_together',
+    'widget_day_together',
+    'widget_reunion_days',
+    'widget_reunion_day',
+    'widget_reunion_today',
+  ];
+
+  /// Every key [sync] writes, so [clear] leaves nothing behind.
+  static const List<String> _dataKeys = [
+    'relationship_start_date',
+    'relationship_start_day',
+    'reunion_at_ms',
+    'reunion_location',
+    'language',
+    'partner_name',
+    'is_paired',
+    ..._textKeys,
+  ];
+
+  /// Account deleted: the widget lives outside the app's own storage, so its
+  /// copy of the relationship (days, reunion place, partner name) is removed
+  /// too and the widget falls back to plain "Yanyana".
+  static Future<void> clear() async {
+    try {
+      if (!_appGroupSet) {
+        await HomeWidget.setAppGroupId(appGroupId);
+        _appGroupSet = true;
+      }
+      for (final key in _dataKeys) {
+        await HomeWidget.saveWidgetData<String>(key, null);
+      }
+      await _refresh();
+    } catch (e) {
+      debugPrint('WidgetSyncService: clear failed: $e');
+    }
+  }
+
+  static Future<void> _refresh() => HomeWidget.updateWidget(
+        iOSName: iOSWidgetKind,
+        qualifiedAndroidName: defaultTargetPlatform == TargetPlatform.android ? androidWidgetProvider : null,
+      );
 }

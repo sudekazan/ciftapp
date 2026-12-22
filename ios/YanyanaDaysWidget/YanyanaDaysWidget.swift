@@ -88,7 +88,8 @@ struct YanyanaDaysWidgetView: View {
     private var reunionText: String? {
         guard let left = entry.reunionDays else { return nil }
         if left == 0 { return entry.english ? "Reunion today! 💗" : "Bugün buluşma günü! 💗" }
-        return entry.english ? "\(left) days to reunion ✈️" : "Buluşmaya \(left) gün ✈️"
+        if entry.english { return left == 1 ? "1 day to reunion ✈️" : "\(left) days to reunion ✈️" }
+        return "Buluşmaya \(left) gün ✈️"
     }
 
     var body: some View {
@@ -99,7 +100,7 @@ struct YanyanaDaysWidgetView: View {
                 Text("\(days)")
                     .font(.system(size: 34, weight: .heavy, design: .rounded))
                     .foregroundColor(.white)
-                Text(entry.english ? "days together" : "gün birlikte")
+                Text(entry.english ? (days == 1 ? "day together" : "days together") : "gün birlikte")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.white.opacity(0.9))
             } else {
