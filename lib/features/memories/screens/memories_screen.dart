@@ -38,11 +38,18 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this)..addListener(_onTabChanged);
+  }
+
+  // The FAB label and action follow the selected tab.
+  int _fabTab = 0;
+  void _onTabChanged() {
+    if (_tabController.index != _fabTab) setState(() => _fabTab = _tabController.index);
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -223,7 +230,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
         // Tabs live in one IndexedStack: each FAB needs its own hero tag.
         heroTag: 'memories_fab',
         onPressed: () {
-          if (_tabController.index == 0) {
+          if (_fabTab == 0) {
             _showAddMemory();
           } else {
             _showAddCountdown();
@@ -232,7 +239,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: Text(_t.text(_tabController.index == 0 ? 'add_memory_short' : 'add_countdown_short'), style: const TextStyle(fontWeight: FontWeight.bold)),
+        label: Text(_t.text(_fabTab == 0 ? 'add_memory_short' : 'add_countdown_short'), style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
     );
   }
@@ -612,6 +619,9 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
     final appState = Provider.of<AppStateProvider>(context);
     final countdowns = memoriesProvider.countdowns;
     final daysTogether = appState.currentUser.daysTogether;
+    final anniversaryCard = _buildAnniversaryCard(theme, appState.currentUser.relationshipStartDate);
+    final hasAutomaticDays =
+        anniversaryCard != null || appState.partnerBirthday != null || appState.myBirthday != null;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
@@ -654,13 +664,15 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
 
         // Yıl dönümü başlangıç tarihinden, doğum günleri profilden gelir
         // (her yıl tekrarlanır, sunucu hatırlatır).
-        if (_buildAnniversaryCard(theme, appState.currentUser.relationshipStartDate) case final card?) card,
+        ?anniversaryCard,
         if (appState.partnerBirthday case final birthday?)
           _buildBirthdayCard(theme, _t.text('birthday_partner_title'), birthday),
         if (appState.myBirthday case final birthday?)
           _buildBirthdayCard(theme, _t.text('birthday_mine_title'), birthday),
 
-        if (countdowns.isEmpty)
+        // "No special days yet" only when the list is truly empty: the
+        // anniversary and birthdays above already count as special days.
+        if (countdowns.isEmpty && !hasAutomaticDays)
           EmptyStateCard(
             icon: Icons.celebration_rounded,
             title: _t.text('countdowns_empty_title'),
