@@ -8,6 +8,7 @@ import '../localization/app_localizations.dart';
 import '../providers/app_state_provider.dart';
 import '../providers/reactions_provider.dart';
 import 'dialog_actions.dart';
+import 'form_dialog.dart';
 
 /// Emoji reactions and a short comment under a memory, a love note or a
 /// daily question answer. Shows the partner's reaction and lets this user
@@ -123,8 +124,9 @@ class ReactionBar extends StatelessWidget {
     final controller = TextEditingController(text: current ?? '');
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.text('reaction_comment_title')),
+      builder: (ctx) => FormDialog(
+        icon: Icons.chat_bubble_outline_rounded,
+        title: l10n.text('reaction_comment_title'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,15 +140,11 @@ class ReactionBar extends StatelessWidget {
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(labelText: l10n.text('reaction_comment_label')),
             ),
-            // Inside the content, not among the actions: three buttons do
-            // not fit in one row and the dialog stacked them.
             if (current != null)
-              TextButton.icon(
+              FormRemoveButton(
                 key: const Key('reaction_comment_remove'),
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                label: l10n.text('reaction_comment_remove'),
                 onPressed: () => Navigator.pop(ctx, ''),
-                icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: Text(l10n.text('reaction_comment_remove')),
               ),
           ],
         ),

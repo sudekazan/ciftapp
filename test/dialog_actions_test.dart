@@ -58,6 +58,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Buluşma Tarihini Değiştir').first);
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reunion_date')), findsOneWidget);
+    expect(find.byKey(const Key('reunion_time')), findsOneWidget);
     expect(find.byKey(const Key('reunion_remove')), findsOneWidget);
     expectSameRow(tester, find.text('Vazgeç'), find.text('Kaydet'));
   });

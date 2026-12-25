@@ -24,6 +24,7 @@ import '../widgets/profile_avatar.dart';
 import '../../memories/widgets/export_memories.dart';
 import '../../../core/constants/text_limits.dart';
 import '../../../core/widgets/dialog_actions.dart';
+import '../../../core/widgets/form_dialog.dart';
 
 class ProfileSettingsScreen extends StatelessWidget {
   const ProfileSettingsScreen({super.key});
@@ -35,17 +36,15 @@ class ProfileSettingsScreen extends StatelessWidget {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.text('profile_edit_name')),
+      builder: (ctx) => FormDialog(
+        icon: Icons.person_rounded,
+        title: l10n.text('profile_edit_name'),
         content: TextField(
           textCapitalization: TextCapitalization.words,
           controller: controller,
           inputFormatters: TextLimits.max(TextLimits.name),
           autofocus: true,
-          decoration: InputDecoration(
-            labelText: l10n.text('profile_name_label'),
-            prefixIcon: Icon(Icons.person_rounded, color: AppColors.primary),
-          ),
+          decoration: InputDecoration(labelText: l10n.text('profile_name_label')),
         ),
         actions: dialogActions([
           TextButton(

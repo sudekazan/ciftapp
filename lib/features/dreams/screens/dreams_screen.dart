@@ -122,60 +122,53 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
           return FormDialog(
             icon: Icons.auto_awesome_rounded,
             title: _t.text(editing == null ? 'dreams_add_dream' : 'dream_edit_title'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    textCapitalization: TextCapitalization.sentences,
-                    controller: titleController,
-                    inputFormatters: TextLimits.max(TextLimits.title),
-                    decoration: InputDecoration(
-                      labelText: _t.text('dream_title_label'),
-                      hintText: _t.text('dream_title_hint'),
-                    ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  textCapitalization: TextCapitalization.sentences,
+                  controller: titleController,
+                  inputFormatters: TextLimits.max(TextLimits.title),
+                  decoration: InputDecoration(
+                    labelText: _t.text('dream_title_label'),
+                    hintText: _t.text('dream_title_hint'),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _t.text('dream_category_label'),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                FormSectionLabel(_t.text('dream_category_label')),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: _categories.where((c) => c != _allCategory).map((cat) {
+                    final isSel = category == cat;
+                    return ChoiceChip(
+                      label: Text(_categoryLabel(cat), style: const TextStyle(fontSize: 11.5)),
+                      selected: isSel,
+                      onSelected: (_) => setModalState(() => category = cat),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  textCapitalization: TextCapitalization.sentences,
+                  controller: targetDateController,
+                  inputFormatters: TextLimits.max(TextLimits.title),
+                  decoration: InputDecoration(
+                    labelText: _t.text('dream_target_label'),
+                    hintText: _t.text('dream_target_hint'),
                   ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: _categories.where((c) => c != _allCategory).map((cat) {
-                      final isSel = category == cat;
-                      return ChoiceChip(
-                        label: Text(_categoryLabel(cat), style: const TextStyle(fontSize: 11.5)),
-                        selected: isSel,
-                        onSelected: (_) => setModalState(() => category = cat),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    textCapitalization: TextCapitalization.sentences,
-                    controller: targetDateController,
-                    inputFormatters: TextLimits.max(TextLimits.title),
-                    decoration: InputDecoration(
-                      labelText: _t.text('dream_target_label'),
-                      hintText: _t.text('dream_target_hint'),
-                      prefixIcon: const Icon(Icons.event_outlined, color: AppColors.primary),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: noteController,
-                    inputFormatters: TextLimits.max(TextLimits.longText),
-                    maxLines: 2,
-                    minLines: 1,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(labelText: _t.text('dream_note_label')),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteController,
+                  inputFormatters: TextLimits.max(TextLimits.longText),
+                  maxLines: 2,
+                  minLines: 1,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(labelText: _t.text('dream_note_label')),
+                ),
+              ],
             ),
             actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
@@ -230,114 +223,105 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
           return FormDialog(
             icon: isCapsule ? Icons.lock_clock_rounded : Icons.edit_note_rounded,
             title: _t.text(isCapsule ? 'note_capsule_title' : 'note_plain_title'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    textCapitalization: TextCapitalization.sentences,
-                    controller: titleController,
-                    inputFormatters: TextLimits.max(TextLimits.title),
-                    decoration: InputDecoration(
-                      labelText: _t.text('note_title_label'),
-                      hintText: _t.text('note_title_hint'),
-                    ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  textCapitalization: TextCapitalization.sentences,
+                  controller: titleController,
+                  inputFormatters: TextLimits.max(TextLimits.title),
+                  decoration: InputDecoration(
+                    labelText: _t.text('note_title_label'),
+                    hintText: _t.text('note_title_hint'),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    textCapitalization: TextCapitalization.sentences,
-                    controller: contentController,
-                    inputFormatters: TextLimits.max(TextLimits.longText),
-                    maxLines: 4,
-                    decoration: InputDecoration(
-                      labelText: _t.text('note_content_label'),
-                      hintText: _t.text('note_content_hint'),
-                    ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  textCapitalization: TextCapitalization.sentences,
+                  controller: contentController,
+                  inputFormatters: TextLimits.max(TextLimits.longText),
+                  maxLines: 4,
+                  decoration: InputDecoration(
+                    labelText: _t.text('note_content_label'),
+                    hintText: _t.text('note_content_hint'),
                   ),
-                  const SizedBox(height: 16),
-                  Text(_t.text('note_color_label'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: colors.map((col) {
-                      final isSel = selectedColor == col;
-                      return GestureDetector(
-                        onTap: () => setModalState(() => selectedColor = col),
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 10),
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: Color(col),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isSel ? AppColors.primary : Colors.grey.withValues(alpha: 0.3),
-                              width: isSel ? 2.5 : 1,
-                            ),
+                ),
+                const SizedBox(height: 16),
+                FormSectionLabel(_t.text('note_color_label')),
+                Row(
+                  children: colors.map((col) {
+                    final isSel = selectedColor == col;
+                    return GestureDetector(
+                      onTap: () => setModalState(() => selectedColor = col),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 10),
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: Color(col),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSel ? AppColors.primary : Colors.grey.withValues(alpha: 0.3),
+                            width: isSel ? 2.5 : 1,
                           ),
-                          child: isSel ? const Icon(Icons.check, size: 16, color: AppColors.primary) : null,
                         ),
-                      );
-                    }).toList(),
+                        child: isSel ? const Icon(Icons.check, size: 16, color: AppColors.primary) : null,
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 16),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    _t.text('note_capsule_switch'),
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 16),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      _t.text('note_capsule_switch'),
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      [
-                        _t.text('note_capsule_switch_sub'),
-                        if (!appState.currentUser.isPremium)
-                          AppLocalizations.of(context).textf('capsule_free_note', {'n': Limits.freeCapsulesPerMonth}),
-                      ].join('\n'),
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    value: isCapsule,
-                    onChanged: (val) {
-                      setModalState(() {
-                        isCapsule = val;
-                        if (isCapsule && scheduledUnlockDate == null) {
-                          scheduledUnlockDate = DateTime.now().add(const Duration(days: 14));
-                        }
-                      });
+                  subtitle: Text(
+                    [
+                      _t.text('note_capsule_switch_sub'),
+                      if (!appState.currentUser.isPremium)
+                        AppLocalizations.of(context).textf('capsule_free_note', {'n': Limits.freeCapsulesPerMonth}),
+                    ].join('\n'),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  value: isCapsule,
+                  onChanged: (val) {
+                    setModalState(() {
+                      isCapsule = val;
+                      if (isCapsule && scheduledUnlockDate == null) {
+                        scheduledUnlockDate = DateTime.now().add(const Duration(days: 14));
+                      }
+                    });
+                  },
+                ),
+                if (isCapsule) ...[
+                  const SizedBox(height: 6),
+                  FormPickerTile(
+                    icon: Icons.event_available_rounded,
+                    text: scheduledUnlockDate != null
+                        ? DateFormat('d MMMM yyyy', _lang).format(scheduledUnlockDate!)
+                        : _t.text('note_pick_unlock_date'),
+                    placeholder: scheduledUnlockDate == null,
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: scheduledUnlockDate ?? DateTime.now().add(const Duration(days: 14)),
+                        // Picking today would unlock it at once (midnight has passed).
+                        firstDate: DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 1)),
+                        lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                      );
+                      if (picked != null) {
+                        setModalState(() => scheduledUnlockDate = picked);
+                      }
                     },
                   ),
-                  if (isCapsule) ...[
-                    const SizedBox(height: 6),
-                    ListTile(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      tileColor: isDark ? AppColors.darkSurface : AppColors.primarySoft,
-                      leading: const Icon(Icons.event_available_rounded, color: AppColors.primary),
-                      title: Text(
-                        scheduledUnlockDate != null
-                            ? DateFormat('d MMMM yyyy', _lang).format(scheduledUnlockDate!)
-                            : _t.text('note_pick_unlock_date'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
-                      trailing: const Icon(Icons.edit_calendar_rounded, size: 18),
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: scheduledUnlockDate ?? DateTime.now().add(const Duration(days: 14)),
-                          // Picking today would unlock it at once (midnight has passed).
-                          firstDate: DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 1)),
-                          lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-                        );
-                        if (picked != null) {
-                          setModalState(() => scheduledUnlockDate = picked);
-                        }
-                      },
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
             actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
@@ -885,7 +869,6 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -935,7 +918,6 @@ class _DreamsScreenState extends State<DreamsScreen> with SingleTickerProviderSt
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Row(
           children: [
             const Icon(Icons.favorite_rounded, color: AppColors.primary, size: 22),

@@ -118,68 +118,57 @@ class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
           return FormDialog(
             icon: Icons.event_rounded,
             title: _t.text('add_event'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    textCapitalization: TextCapitalization.sentences,
-                    controller: titleController,
-                    inputFormatters: TextLimits.max(TextLimits.title),
-                    decoration: InputDecoration(labelText: _t.text('event_title_label')),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    textCapitalization: TextCapitalization.sentences,
-                    controller: descController,
-                    inputFormatters: TextLimits.max(TextLimits.longText),
-                    decoration: InputDecoration(labelText: _t.text('event_desc_label')),
-                  ),
-                  const SizedBox(height: 16),
-                  ListTile(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    tileColor: isDark ? AppColors.darkSurface : AppColors.background,
-                    leading: const Icon(Icons.calendar_today_rounded, color: AppColors.primary),
-                    title: Text(DateFormat('d MMMM yyyy', _lang).format(selectedDate)),
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: selectedDate,
-                        firstDate: DateUtils.dateOnly(DateTime.now()),
-                        lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-                      );
-                      if (picked != null) {
-                        setModalState(() => selectedDate = picked);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  ListTile(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    tileColor: isDark ? AppColors.darkSurface : AppColors.background,
-                    leading: const Icon(Icons.schedule_rounded, color: AppColors.primary),
-                    title: Text(selectedTime == null ? _t.text('event_add_time') : selectedTime!.format(context)),
-                    trailing: selectedTime == null
-                        ? null
-                        : IconButton(
-                            tooltip: _t.text('event_remove_time'),
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            onPressed: () => setModalState(() => selectedTime = null),
-                          ),
-                    onTap: () async {
-                      final picked = await showTimePicker(
-                        context: context,
-                        initialTime: selectedTime ?? const TimeOfDay(hour: 19, minute: 0),
-                      );
-                      if (picked != null) setModalState(() => selectedTime = picked);
-                    },
-                  ),
-                ],
-              ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  textCapitalization: TextCapitalization.sentences,
+                  controller: titleController,
+                  inputFormatters: TextLimits.max(TextLimits.title),
+                  decoration: InputDecoration(labelText: _t.text('event_title_label')),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  textCapitalization: TextCapitalization.sentences,
+                  controller: descController,
+                  inputFormatters: TextLimits.max(TextLimits.longText),
+                  decoration: InputDecoration(labelText: _t.text('event_desc_label')),
+                ),
+                const SizedBox(height: 12),
+                FormPickerTile(
+                  icon: Icons.calendar_today_rounded,
+                  text: DateFormat('d MMMM yyyy', _lang).format(selectedDate),
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: selectedDate,
+                      firstDate: DateUtils.dateOnly(DateTime.now()),
+                      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                    );
+                    if (picked != null) {
+                      setModalState(() => selectedDate = picked);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                FormPickerTile(
+                  icon: Icons.schedule_rounded,
+                  text: selectedTime == null ? _t.text('event_add_time') : selectedTime!.format(context),
+                  placeholder: selectedTime == null,
+                  clearTooltip: _t.text('event_remove_time'),
+                  onClear: selectedTime == null ? null : () => setModalState(() => selectedTime = null),
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: selectedTime ?? const TimeOfDay(hour: 19, minute: 0),
+                    );
+                    if (picked != null) setModalState(() => selectedTime = picked);
+                  },
+                ),
+              ],
             ),
             actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),
@@ -230,7 +219,7 @@ class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin
                   inputFormatters: TextLimits.max(TextLimits.title),
                   decoration: InputDecoration(labelText: _t.text('task_title_label')),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: assignedTo,
                   decoration: InputDecoration(labelText: _t.text('task_assign_label')),
@@ -244,21 +233,14 @@ class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin
                   },
                 ),
                 const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event_rounded, color: AppColors.primary),
-                  title: Text(
-                    dueDate == null
-                        ? _t.text('task_add_due')
-                        : _t.textf('task_due', {'date': DateFormat('d MMMM', _lang).format(dueDate!)}),
-                  ),
-                  trailing: dueDate == null
-                      ? null
-                      : IconButton(
-                          tooltip: _t.text('event_remove_time'),
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () => setModalState(() => dueDate = null),
-                        ),
+                FormPickerTile(
+                  icon: Icons.event_rounded,
+                  text: dueDate == null
+                      ? _t.text('task_add_due')
+                      : _t.textf('task_due', {'date': DateFormat('d MMMM', _lang).format(dueDate!)}),
+                  placeholder: dueDate == null,
+                  clearTooltip: _t.text('event_remove_time'),
+                  onClear: dueDate == null ? null : () => setModalState(() => dueDate = null),
                   onTap: () async {
                     final picked = await showDatePicker(
                       context: context,
@@ -314,7 +296,7 @@ class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin
                   inputFormatters: TextLimits.max(TextLimits.title),
                   decoration: InputDecoration(labelText: _t.text('shopping_name_label')),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: category,
                   decoration: InputDecoration(labelText: _t.text('shopping_category_label')),
@@ -821,8 +803,9 @@ class _PlansScreenState extends State<PlansScreen> with TickerProviderStateMixin
     final result = await showDialog<int>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
-          title: Text(item.name),
+        builder: (context, setModalState) => FormDialog(
+          icon: Icons.shopping_basket_rounded,
+          title: item.name,
           content: _QuantityStepper(value: quantity, onChanged: (n) => setModalState(() => quantity = n)),
           actions: dialogActions([
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t.text('cancel'))),

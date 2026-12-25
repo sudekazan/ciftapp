@@ -81,7 +81,7 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final lang = Localizations.localeOf(context).languageCode;
           return FormDialog(
             icon: Icons.flight_takeoff_rounded,
             title: _t.text('reunion_edit_title'),
@@ -93,70 +93,65 @@ class _CountdownHeroCardState extends State<CountdownHeroCard> {
                   textCapitalization: TextCapitalization.words,
                   controller: locController,
                   inputFormatters: TextLimits.max(TextLimits.place),
-                  decoration: InputDecoration(
-                    labelText: _t.text('reunion_place_label'),
-                    prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.primary),
-                  ),
+                  decoration: InputDecoration(labelText: _t.text('reunion_place_label')),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  _t.text('reunion_datetime_label'),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                ListTile(
-                  tileColor: isDark ? AppColors.darkSurface : AppColors.primarySoft,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  leading: const Icon(Icons.calendar_month_rounded, color: AppColors.primary),
-                  title: Text(
-                    DateFormat('d MMMM yyyy, HH:mm', Localizations.localeOf(context).languageCode).format(selectedDate),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  trailing: const Icon(Icons.edit_calendar_rounded, size: 18, color: AppColors.primary),
+                const SizedBox(height: 12),
+                FormPickerTile(
+                  key: const Key('reunion_date'),
+                  icon: Icons.calendar_today_rounded,
+                  text: DateFormat('d MMMM yyyy', lang).format(selectedDate),
                   onTap: () async {
-                    final pickedDate = await showDatePicker(
+                    final picked = await showDatePicker(
                       context: context,
                       initialDate: selectedDate,
-                      firstDate: DateTime.now(),
+                      firstDate: DateUtils.dateOnly(DateTime.now()),
                       lastDate: DateTime.now().add(const Duration(days: 365 * 3)),
                     );
-                    if (pickedDate != null && context.mounted) {
-                      final pickedTime = await showTimePicker(
-                        context: context,
-                        initialTime: TimeOfDay.fromDateTime(selectedDate),
-                      );
-                      if (pickedTime != null) {
-                        setModalState(() {
-                          selectedDate = DateTime(
-                            pickedDate.year,
-                            pickedDate.month,
-                            pickedDate.day,
-                            pickedTime.hour,
-                            pickedTime.minute,
-                          );
-                        });
-                      }
+                    if (picked != null) {
+                      setModalState(() {
+                        selectedDate = DateTime(
+                          picked.year,
+                          picked.month,
+                          picked.day,
+                          selectedDate.hour,
+                          selectedDate.minute,
+                        );
+                      });
                     }
                   },
                 ),
-                // Inside the content, not among the actions: three buttons do
-                // not fit in one row and the dialog stacked them.
-                if (user.nextReunionDate != null) ...[
-                  const SizedBox(height: 8),
-                  TextButton.icon(
+                const SizedBox(height: 8),
+                FormPickerTile(
+                  key: const Key('reunion_time'),
+                  icon: Icons.schedule_rounded,
+                  text: TimeOfDay.fromDateTime(selectedDate).format(context),
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay.fromDateTime(selectedDate),
+                    );
+                    if (picked != null) {
+                      setModalState(() {
+                        selectedDate = DateTime(
+                          selectedDate.year,
+                          selectedDate.month,
+                          selectedDate.day,
+                          picked.hour,
+                          picked.minute,
+                        );
+                      });
+                    }
+                  },
+                ),
+                if (user.nextReunionDate != null)
+                  FormRemoveButton(
                     key: const Key('reunion_remove'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.redAccent,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                    ),
+                    label: _t.text('reunion_remove'),
                     onPressed: () async {
                       await appState.clearReunion();
                       if (ctx.mounted) Navigator.pop(ctx);
                     },
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: Text(_t.text('reunion_remove')),
                   ),
-                ],
               ],
             ),
             actions: dialogActions([

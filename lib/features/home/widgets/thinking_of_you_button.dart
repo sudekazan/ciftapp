@@ -121,7 +121,6 @@ class _ThinkingOfYouButtonState extends State<ThinkingOfYouButton> with SingleTi
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
         content: Column(
           mainAxisSize: MainAxisSize.min,

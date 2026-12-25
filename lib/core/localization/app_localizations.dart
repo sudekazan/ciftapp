@@ -399,7 +399,6 @@ class AppLocalizations {
       // Buluşma ve günün sorusu
       'reunion_edit_title': 'Buluşmayı Güncelle',
       'reunion_place_label': 'Buluşma Yeri / Planı',
-      'reunion_datetime_label': 'Buluşma Tarihi & Saati:',
       'reunion_default_place': 'Buluşma Planı ✈️',
       'reunion_none': 'Henüz bir buluşma tarihi belirlemediniz.',
       'reunion_passed': 'Buluşmanız gerçekleşti. Bir sonrakinin tarihini belirleyin.',
@@ -1131,7 +1130,6 @@ class AppLocalizations {
       // Buluşma ve günün sorusu
       'reunion_edit_title': 'Update Reunion',
       'reunion_place_label': 'Reunion Place / Plan',
-      'reunion_datetime_label': 'Reunion Date & Time:',
       'reunion_default_place': 'Reunion Plan ✈️',
       'reunion_none': 'You have not set a reunion date yet.',
       'reunion_passed': 'Your reunion has happened. Set the date for the next one.',

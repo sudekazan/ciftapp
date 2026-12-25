@@ -46,6 +46,9 @@ class AppColors {
   static const Color accentTealText = Color(0xFF00796B);
   static const Color accentTealTextDark = Color(0xFF4DB6AC);
   static const Color accentGoldText = Color(0xFF945F00); // 5.0:1 on the gold-tinted chip
+  // Red for small text such as "Kaldır" (5.6:1 on white); redAccent is too light there.
+  static Color dangerTextOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? Colors.redAccent : const Color(0xFFC62828);
 
   static bool _isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 

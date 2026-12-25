@@ -79,7 +79,6 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
           return FormDialog(
             icon: Icons.celebration_rounded,
             title: _t.text(existing == null ? 'add_countdown' : 'edit_countdown'),
@@ -93,12 +92,10 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                   inputFormatters: TextLimits.max(TextLimits.title),
                   decoration: InputDecoration(labelText: _t.text('countdown_title_label')),
                 ),
-                const SizedBox(height: 14),
-                ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  tileColor: isDark ? AppColors.darkSurface : AppColors.background,
-                  leading: const Icon(Icons.cake_rounded, color: AppColors.primary),
-                  title: Text(DateFormat('d MMMM yyyy', _lang).format(targetDate)),
+                const SizedBox(height: 12),
+                FormPickerTile(
+                  icon: Icons.cake_rounded,
+                  text: DateFormat('d MMMM yyyy', _lang).format(targetDate),
                   onTap: () async {
                     final today = DateUtils.dateOnly(DateTime.now());
                     final picked = await showDatePicker(
@@ -116,9 +113,8 @@ class _MemoriesScreenState extends State<MemoriesScreen> with SingleTickerProvid
                     }
                   },
                 ),
-                const SizedBox(height: 14),
-                Text(_t.text('countdown_repeat_label'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
+                FormSectionLabel(_t.text('countdown_repeat_label')),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,

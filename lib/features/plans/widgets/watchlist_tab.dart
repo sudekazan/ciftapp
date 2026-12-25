@@ -32,59 +32,54 @@ class WatchlistTab extends StatelessWidget {
           return FormDialog(
             icon: Icons.movie_rounded,
             title: l10n.text(editing == null ? 'add_to_watchlist' : 'watch_edit_title'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    textCapitalization: TextCapitalization.sentences,
-                    controller: titleController,
-                    inputFormatters: TextLimits.max(TextLimits.title),
-                    decoration: InputDecoration(labelText: l10n.text('watch_title_label')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  textCapitalization: TextCapitalization.sentences,
+                  controller: titleController,
+                  inputFormatters: TextLimits.max(TextLimits.title),
+                  decoration: InputDecoration(labelText: l10n.text('watch_title_label')),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  decoration: InputDecoration(labelText: l10n.text('watch_type_label')),
+                  items: [
+                    DropdownMenuItem(value: 'movie', child: Text(l10n.text('watch_type_movie'))),
+                    DropdownMenuItem(value: 'series', child: Text(l10n.text('watch_type_series'))),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setModalState(() => type = val);
+                  },
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: noteController,
+                  inputFormatters: TextLimits.max(TextLimits.longText),
+                  maxLines: 2,
+                  minLines: 1,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(labelText: l10n.text('watch_note_label')),
+                ),
+                if (editing != null) ...[
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FormSectionLabel(l10n.text('watch_my_rating')),
                   ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    initialValue: type,
-                    decoration: InputDecoration(labelText: l10n.text('watch_type_label')),
-                    items: [
-                      DropdownMenuItem(value: 'movie', child: Text(l10n.text('watch_type_movie'))),
-                      DropdownMenuItem(value: 'series', child: Text(l10n.text('watch_type_series'))),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) setModalState(() => type = val);
+                  Consumer<TogetherProvider>(
+                    builder: (context, together, _) {
+                      final current = together.watchlist.where((w) => w.id == editing.id).firstOrNull;
+                      final stars = current == null ? 0 : together.myRating(current);
+                      return StarRating(
+                        value: stars,
+                        onChanged: (n) => together.rateWatchlistItem(editing.id, n == stars ? 0 : n),
+                      );
                     },
                   ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: noteController,
-                    inputFormatters: TextLimits.max(TextLimits.longText),
-                    maxLines: 2,
-                    minLines: 1,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(labelText: l10n.text('watch_note_label')),
-                  ),
-                  if (editing != null) ...[
-                    const SizedBox(height: 14),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        l10n.text('watch_my_rating'),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    Consumer<TogetherProvider>(
-                      builder: (context, together, _) {
-                        final current = together.watchlist.where((w) => w.id == editing.id).firstOrNull;
-                        final stars = current == null ? 0 : together.myRating(current);
-                        return StarRating(
-                          value: stars,
-                          onChanged: (n) => together.rateWatchlistItem(editing.id, n == stars ? 0 : n),
-                        );
-                      },
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
             actions: dialogActions([
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.text('cancel'))),
@@ -97,12 +92,7 @@ class WatchlistTab extends StatelessWidget {
                   final note = noteController.text.trim().isEmpty ? null : noteController.text.trim();
                   if (editing == null) {
                     final appState = Provider.of<AppStateProvider>(context, listen: false);
-                    together.addWatchlistItem(
-                      title,
-                      type: type,
-                      note: note,
-                      addedBy: appState.currentUser.name,
-                    );
+                    together.addWatchlistItem(title, type: type, note: note, addedBy: appState.currentUser.name);
                   } else {
                     together.updateWatchlistItem(
                       editing.id,

@@ -12,6 +12,12 @@ class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 20),
       );
 
+  /// Every dialog (confirmations too) gets the corners and title of FormDialog.
+  static DialogThemeData _dialogTheme(Color titleColor) => DialogThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: GoogleFonts.plusJakartaSans(fontSize: 19, fontWeight: FontWeight.bold, color: titleColor),
+      );
+
   static ThemeData get lightTheme {
     final baseTextTheme = GoogleFonts.plusJakartaSansTextTheme();
 
@@ -59,6 +65,7 @@ class AppTheme {
           color: AppColors.textSecondary,
         ),
       ),
+      dialogTheme: _dialogTheme(AppColors.textPrimary),
       cardTheme: CardThemeData(
         color: AppColors.cardBg,
         elevation: 0,
@@ -164,6 +171,7 @@ class AppTheme {
           color: AppColors.darkTextSecondary,
         ),
       ),
+      dialogTheme: _dialogTheme(AppColors.darkTextPrimary),
       cardTheme: CardThemeData(
         color: AppColors.darkCardBg,
         elevation: 0,
