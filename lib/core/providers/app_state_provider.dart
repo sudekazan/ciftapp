@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue;
@@ -14,12 +13,11 @@ import '../premium/limits.dart';
 import '../premium/premium_state.dart';
 import '../models/user_model.dart';
 import '../services/analytics_service.dart';
-import '../services/cloud_time.dart';
+import '../services/couple_connection.dart';
 import '../services/couple_data_store.dart';
 import '../services/couple_sync_service.dart';
 import '../services/local_store.dart';
 import '../services/notification_service.dart';
-import '../services/photo_storage.dart';
 import '../services/purchase_service.dart';
 import '../services/time_zone_service.dart';
 import '../services/widget_sync_service.dart';
@@ -40,24 +38,18 @@ enum DeleteAccountResult {
 
 class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   final CoupleSyncService _sync;
-  final CoupleDataStore _data;
+  final CoupleConnection _couple;
   final PremiumState _premium;
   late UserModel _currentUser;
   String _currentLanguage = 'tr';
   ThemeMode _themeMode = ThemeMode.light;
   bool _isLoading = true;
   bool _hasCompletedSetup = false;
-  String? _coupleId;
-  StreamSubscription? _coupleSubscription;
-  bool _inviteEnsured = false;
 
-  /// 'user1' or 'user2': which name field of the couple document is mine.
-  String? _mySeat;
-
-  /// Set when the partner left: nobody can join this space until this user
-  /// decides whether a new partner may see the old content.
-  bool _invitePaused = false;
-  bool get invitePaused => _invitePaused && !_currentUser.isPaired;
+  /// See [CoupleConnection]; exposed here so screens watch a single provider.
+  String? get coupleId => _couple.coupleId;
+  bool get invitePaused => _couple.invitePaused && !_currentUser.isPaired;
+  DateTime? get pairedSince => _currentUser.isPaired ? _couple.pairedSince : null;
 
   // Profile photos (download URLs) shared through `couples/{id}.photos`.
   String? _myPhotoUrl;
@@ -102,11 +94,6 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
   bool get hasCompletedSetup => _hasCompletedSetup;
-  String? get coupleId => _coupleId;
-
-  /// When the current pairing was made (from the couple document).
-  DateTime? _pairedSince;
-  DateTime? get pairedSince => _currentUser.isPaired ? _pairedSince : null;
 
   /// See [PremiumState]; exposed here so screens watch a single provider.
   PremiumStatus? get subscription => _premium.subscription;
@@ -161,34 +148,26 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Shares this device's time zone with the partner.
   void _publishMyTimeZone() {
-    final coupleId = _coupleId;
     final uid = _sync.currentUid;
-    if (coupleId == null || uid == null) return;
-    unawaited(_sync.updateCouple(coupleId, {
+    if (uid == null) return;
+    _couple.push({
       'tz.$uid': {
         'name': TimeZoneService.localName,
         'offsetMinutes': DateTime.now().timeZoneOffset.inMinutes,
       },
-    }));
+    });
   }
 
   /// Stores this device's FCM token and language so the backend can notify
   /// this user in their language.
   void _publishPushTarget() {
-    final coupleId = _coupleId;
     final uid = _sync.currentUid;
-    if (coupleId == null || uid == null) return;
+    if (uid == null) return;
     final token = NotificationService.instance.fcmToken;
-    unawaited(_sync.updateCouple(coupleId, {
+    _couple.push({
       if (token != null) 'tokens.$uid': token,
       'langs.$uid': _currentLanguage,
-    }));
-  }
-
-  /// Pushes shared couple settings to the partner.
-  void _pushCoupleFields(Map<String, dynamic> fields) {
-    final coupleId = _coupleId;
-    if (coupleId != null) unawaited(_sync.updateCouple(coupleId, fields));
+    });
   }
 
   @override
@@ -205,12 +184,12 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     final syncService = sync ?? FirestoreCoupleSyncService.instance;
     return AppStateProvider._(
       syncService,
-      data ?? FirestoreCoupleDataStore.instance,
+      CoupleConnection(syncService, data ?? FirestoreCoupleDataStore.instance),
       PremiumState(purchases ?? PurchaseService.instance, currentUid: () => syncService.currentUid),
     );
   }
 
-  AppStateProvider._(this._sync, this._data, this._premium) {
+  AppStateProvider._(this._sync, this._couple, this._premium) {
     try {
       WidgetsBinding.instance.addObserver(this);
     } catch (_) {
@@ -222,23 +201,12 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _loadFromPreferences();
   }
 
-  /// Generates a random invite code such as `CFT-K7M2QX`.
-  /// Ambiguous characters (0/O, 1/I) are excluded.
-  static String _generateInviteCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final rnd = Random.secure();
-    final suffix = List.generate(6, (_) => chars[rnd.nextInt(chars.length)]).join();
-    return 'CFT-$suffix';
-  }
-
-  static final RegExp _inviteCodePattern = RegExp(r'^CFT-[A-HJ-NP-Z2-9]{6}$');
-
   /// Returns a localization key describing the problem, or `null` if [raw]
   /// is a valid partner code.
   String? validatePartnerCode(String raw) {
     final code = raw.trim().toUpperCase();
     if (code.isEmpty) return 'setup_enter_code_snack';
-    if (!_inviteCodePattern.hasMatch(code)) return 'code_err_format';
+    if (!CoupleConnection.isInviteCode(code)) return 'code_err_format';
     if (code == _currentUser.inviteCode) return 'pair_err_ownCode';
     return null;
   }
@@ -249,7 +217,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       name: '',
       partnerId: null,
       partnerName: null,
-      inviteCode: _generateInviteCode(),
+      inviteCode: CoupleConnection.generateInviteCode(),
       isPaired: false,
       relationshipStartDate: DateTime.now(),
       mode: RelationshipMode.longDistance,
@@ -279,7 +247,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       _partnerTimeZoneName = prefs.getString('ciftapp_partner_tz_name');
       _pulseDay = prefs.getString('ciftapp_pulse_day');
       _pulsesToday = prefs.getInt('ciftapp_pulse_count') ?? 0;
-      _coupleId = prefs.getString('ciftapp_couple_id');
+      _couple.load(prefs);
 
       var inviteCode = prefs.getString('ciftapp_invite_code');
       if (inviteCode == null || inviteCode.isEmpty) {
@@ -328,7 +296,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       // Initialize live Firestore sync if setup is finished
       if (_hasCompletedSetup) {
-        if (_coupleId == null) {
+        if (_couple.coupleId == null) {
           unawaited(_createOwnSpace());
         } else {
           _startCoupleSync();
@@ -346,31 +314,22 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Creates a fresh couple space for this user (setup without a code, after
   /// leaving a couple, or when an earlier attempt failed while offline).
   Future<void> _createOwnSpace() async {
-    final id = await _sync.createCoupleSpace(
+    final created = await _couple.createSpace(
       inviteCode: _currentUser.inviteCode,
       userName: _currentUser.name,
       mode: _currentUser.mode.id,
       startDate: _currentUser.relationshipStartDate,
-      fcmToken: NotificationService.instance.fcmToken,
     );
-    if (id == null) return;
-    _coupleId = id;
-    _inviteEnsured = true;
+    if (!created) return;
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('ciftapp_couple_id', id);
+    await _couple.saveCoupleId();
     _startCoupleSync();
   }
 
   /// Starts real-time Firestore listener for live couple updates
   void _startCoupleSync() {
-    if (_coupleId == null) return;
-    _coupleSubscription?.cancel();
-
-    _coupleSubscription = _sync.listenToCouple(
-      coupleId: _coupleId!,
-      onUpdate: _onCoupleUpdate,
-    );
+    if (_couple.coupleId == null) return;
+    _couple.listen(_onCoupleUpdate);
 
     _publishMyTimeZone();
     _publishPushTarget();
@@ -382,15 +341,9 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _onCoupleUpdate(Map<String, dynamic> data) async {
     final myUid = _sync.currentUid;
-    if (myUid == null) return;
-    final members = List<String>.from(data['memberIds'] as List? ?? const []);
-    if (!members.contains(myUid)) return;
-
-    _mySeat = data['user1Id'] == myUid ? 'user1' : 'user2';
-    final partnerId = members.where((m) => m != myUid).firstOrNull;
-    final partnerName = partnerId == null
-        ? null
-        : (data['user1Id'] == partnerId ? data['user1Name'] : data['user2Name']) as String?;
+    final members = _couple.readMembers(data);
+    if (myUid == null || members == null) return;
+    final (:partnerId, :partnerName) = members;
     final paired = partnerId != null;
 
     if (paired && !_currentUser.isPaired) {
@@ -413,11 +366,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
 
-    final pairedAt = parseCloudTime(data['pairedAt']);
-    if (pairedAt != _pairedSince) {
-      _pairedSince = pairedAt;
-      notifyListeners();
-    }
+    if (_couple.applyPairedSince(data)) notifyListeners();
     await _applySharedSettings(data, partnerId);
     await _premium.applyCouple(data);
     await _applyPhotos(data, myUid, partnerId);
@@ -425,22 +374,9 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _applyPulseCount(data, myUid, partnerId);
     _applyNudge(data, myUid);
 
-    final paused = data['invitePaused'] == true;
-    if (paused != _invitePaused) {
-      _invitePaused = paused;
-      notifyListeners();
-    }
-
-    // Alone in this space (new user or partner left): keep the invite code
-    // pointing here so a partner can join, unless the old content must be
-    // dealt with first.
-    if (!paired && !_inviteEnsured && !_invitePaused) {
-      _inviteEnsured = true;
-      unawaited(_sync.ensureInvite(
-        inviteCode: _currentUser.inviteCode,
-        coupleId: _coupleId!,
-        ownerName: _currentUser.name,
-      ));
+    if (_couple.applyInvitePaused(data)) notifyListeners();
+    if (!paired) {
+      _couple.ensureInviteOnce(inviteCode: _currentUser.inviteCode, ownerName: _currentUser.name);
     }
 
     // Live heartbeat / Thinking of You pulse
@@ -526,7 +462,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _myPhotoUrl = url;
     notifyListeners();
     if (uid != null) {
-      _pushCoupleFields({'photos.$uid': url ?? FieldValue.delete()});
+      _couple.push({'photos.$uid': url ?? FieldValue.delete()});
     }
     final prefs = await SharedPreferences.getInstance();
     url == null ? await prefs.remove('ciftapp_my_photo') : await prefs.setString('ciftapp_my_photo', url);
@@ -541,7 +477,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     final birthdays = data['birthdays'] is Map ? Map<String, dynamic>.from(data['birthdays'] as Map) : const {};
     final mine = Birthday.parse(birthdays[myUid]);
     if (mine == null && _myBirthday != null) {
-      _pushCoupleFields({'birthdays.$myUid': Birthday.toKey(_myBirthday!)});
+      _couple.push({'birthdays.$myUid': Birthday.toKey(_myBirthday!)});
     } else if (mine != _myBirthday) {
       _myBirthday = mine;
       changed = true;
@@ -566,7 +502,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
         await prefs.setString('ciftapp_notif_prefs', jsonEncode(parsed.toJson()));
       }
     } else if (!_notifPrefs.isDefault) {
-      _pushCoupleFields({'notifPrefs.$myUid': _notifPrefs.toJson()});
+      _couple.push({'notifPrefs.$myUid': _notifPrefs.toJson()});
     }
 
     if (changed) notifyListeners();
@@ -579,7 +515,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     final uid = _sync.currentUid;
     if (uid != null) {
-      _pushCoupleFields({'birthdays.$uid': date == null ? FieldValue.delete() : Birthday.toKey(date)});
+      _couple.push({'birthdays.$uid': date == null ? FieldValue.delete() : Birthday.toKey(date)});
     }
     final prefs = await SharedPreferences.getInstance();
     date == null
@@ -592,7 +528,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _notifPrefs = value;
     notifyListeners();
     final uid = _sync.currentUid;
-    if (uid != null) _pushCoupleFields({'notifPrefs.$uid': value.toJson()});
+    if (uid != null) _couple.push({'notifPrefs.$uid': value.toJson()});
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ciftapp_notif_prefs', jsonEncode(value.toJson()));
   }
@@ -622,31 +558,17 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// After the partner left: lets new partners join again. With
   /// [keepContent] `false` the old shared content and photos are deleted first.
   Future<void> resumeInvites({required bool keepContent}) async {
-    final coupleId = _coupleId;
-    if (coupleId == null) return;
+    if (_couple.coupleId == null) return;
     if (!keepContent) {
-      await _data.deleteAll(coupleId);
-      await PhotoStorage.deleteCoupleFolder(coupleId);
-      await _sync.updateCouple(coupleId, {
-        'reunionDate': null,
-        'reunionLocation': null,
-        'reunionUpdatedBy': FieldValue.delete(),
-        'lastThinkingOfYou': FieldValue.delete(),
-      });
+      await _couple.clearContent();
       _currentUser = _currentUser.copyWith(clearReunion: true);
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('ciftapp_reunion_date');
       await prefs.remove('ciftapp_reunion_loc');
     }
-    await _sync.updateCouple(coupleId, {'invitePaused': false});
-    _invitePaused = false;
-    _inviteEnsured = true;
+    await _couple.reopenInvites();
     notifyListeners();
-    await _sync.ensureInvite(
-      inviteCode: _currentUser.inviteCode,
-      coupleId: coupleId,
-      ownerName: _currentUser.name,
-    );
+    await _couple.publishInvite(inviteCode: _currentUser.inviteCode, ownerName: _currentUser.name);
   }
 
   static const _lastPulseSeenKey = 'ciftapp_last_pulse_seen';
@@ -696,10 +618,10 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool sendNudge(String kind) {
     if (!canNudgeToday) return false;
     final uid = _sync.currentUid;
-    if (uid == null || _coupleId == null) return false;
+    if (uid == null || _couple.coupleId == null) return false;
     _myNudgeDay = _utcDayKey();
     notifyListeners();
-    _pushCoupleFields({
+    _couple.push({
       'nudges.$uid': {'day': _myNudgeDay, 'kind': kind, 'iso': DateTime.now().toUtc().toIso8601String()},
     });
     unawaited(AnalyticsService.log('nudge_sent', {'kind': kind}));
@@ -720,19 +642,16 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     String? resolvedPartnerName;
 
     if (isPairingWithCode) {
-      final result = await _pairOrThrow(partnerCode, name);
-      _coupleId = result.coupleId;
+      final result = await _join(partnerCode, name);
       resolvedPartnerName = result.partnerName;
     } else {
-      // Offline: stays null and is retried on the next launch.
-      _coupleId = await _sync.createCoupleSpace(
+      // Offline: there is no space yet; it is retried on the next launch.
+      await _couple.createSpace(
         inviteCode: _currentUser.inviteCode,
         userName: name,
         mode: mode.id,
         startDate: startDate ?? _currentUser.relationshipStartDate,
-        fcmToken: NotificationService.instance.fcmToken,
       );
-      _inviteEnsured = _coupleId != null;
     }
 
     _currentUser = _currentUser.copyWith(
@@ -751,9 +670,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     await prefs.setBool('ciftapp_setup_completed', true);
     await prefs.setString('ciftapp_user_name', name);
     await prefs.setString('ciftapp_mode', mode.id);
-    if (_coupleId != null) {
-      await prefs.setString('ciftapp_couple_id', _coupleId!);
-    }
+    await _couple.saveCoupleId();
     if (startDate != null) {
       await prefs.setString('ciftapp_start_date', startDate.toIso8601String());
     }
@@ -770,15 +687,12 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// After signing in with Apple/Google on a new device: reconnects to the
   /// user's couple space. Returns `false` when the account has none.
   Future<bool> restoreFromAccount() async {
-    final found = await _sync.findMyCouple();
+    final found = await _couple.restore();
+    if (found == null) return false;
+    final (:data, :inviteCode) = found;
     final uid = _sync.currentUid;
-    if (found == null || uid == null) return false;
-    final data = found.data;
     final name = (data['user1Id'] == uid ? data['user1Name'] : data['user2Name']) as String? ?? '';
-    final inviteCode = await _sync.findMyInviteCode();
 
-    _coupleId = found.coupleId;
-    _inviteEnsured = inviteCode != null;
     _hasCompletedSetup = true;
     _currentUser = _currentUser.copyWith(
       name: name,
@@ -789,7 +703,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('ciftapp_setup_completed', true);
     await prefs.setString('ciftapp_user_name', name);
-    await prefs.setString('ciftapp_couple_id', found.coupleId);
+    await _couple.saveCoupleId();
     await prefs.setString('ciftapp_invite_code', _currentUser.inviteCode);
 
     // Partner, dates, mode and shared premium arrive with the first snapshot.
@@ -799,26 +713,16 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   String get _defaultName => AppLocalizations(Locale(_currentLanguage)).text('default_my_name');
 
-  /// Pairs via the backend; any failure surfaces as a [PairingException].
-  Future<PairingResult> _pairOrThrow(String code, String myName) async {
-    try {
-      return await _sync.pairWithInviteCode(
-        inviteCode: code,
+  Future<PairingResult> _join(String code, String myName) => _couple.join(
+        code: code,
         myName: myName.isEmpty ? _defaultName : myName,
-        fcmToken: NotificationService.instance.fcmToken,
+        ownInviteCode: _currentUser.inviteCode,
       );
-    } on PairingException {
-      rethrow;
-    } catch (e) {
-      debugPrint('Pairing error: $e');
-      throw const PairingException(PairingError.unavailable);
-    }
-  }
 
   Future<void> updateRelationshipStartDate(DateTime date) async {
     _currentUser = _currentUser.copyWith(relationshipStartDate: date);
     notifyListeners();
-    _pushCoupleFields({'startDate': date.toIso8601String()});
+    _couple.push({'startDate': date.toIso8601String()});
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ciftapp_start_date', date.toIso8601String());
   }
@@ -826,7 +730,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> updateUserName(String name) async {
     _currentUser = _currentUser.copyWith(name: name);
     notifyListeners();
-    if (_mySeat != null) _pushCoupleFields({'${_mySeat}Name': name});
+    if (_couple.mySeat case final seat?) _couple.push({'${seat}Name': name});
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ciftapp_user_name', name);
   }
@@ -849,7 +753,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     _syncWidget();
     final uid = _sync.currentUid;
-    _pushCoupleFields({
+    _couple.push({
       'reunionDate': null,
       'reunionLocation': null,
       if (uid != null) 'reunionUpdatedBy': uid,
@@ -867,7 +771,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     _syncWidget();
     final uid = _sync.currentUid;
-    _pushCoupleFields({
+    _couple.push({
       'reunionDate': date.toIso8601String(),
       'reunionLocation': location,
       // The backend notifies the other partner about the change.
@@ -899,7 +803,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     final uid = _sync.currentUid;
     // The backend tells the partner who changed it.
-    _pushCoupleFields({'mode': mode.id, if (uid != null) 'modeUpdatedBy': uid});
+    _couple.push({'mode': mode.id, if (uid != null) 'modeUpdatedBy': uid});
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('ciftapp_mode', mode.id);
   }
@@ -942,7 +846,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     await prefs.setInt('ciftapp_pulse_count', _pulsesToday);
     final uid = _sync.currentUid;
     if (uid != null) {
-      _pushCoupleFields({'pulseCount.$uid': {'day': today, 'n': _pulsesToday}});
+      _couple.push({'pulseCount.$uid': {'day': today, 'n': _pulsesToday}});
     }
 
     _lastPulseFromPartner = false;
@@ -953,9 +857,9 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     );
     notifyListeners();
 
-    if (_coupleId != null) {
+    if (_couple.coupleId case final coupleId?) {
       _sync.sendThinkingOfYouPulse(
-        _coupleId!,
+        coupleId,
         _currentUser.name.isEmpty ? _defaultName : _currentUser.name,
         kind: kind.id,
       );
@@ -977,22 +881,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Pairs with a partner's invite code. Throws [PairingException] on failure
   /// and leaves the current (unpaired) state untouched.
   Future<void> pairWithCode(String code) async {
-    final ownSpace = _coupleId;
-    // Someone may have just joined this user's own space (both partners
-    // typing each other's code at once): stay there instead of splitting.
-    if (ownSpace != null && (await _sync.memberCount(ownSpace) ?? 0) > 1) {
-      throw const PairingException(PairingError.alreadyPaired);
-    }
-    final result = await _pairOrThrow(code, _currentUser.name);
-    _coupleSubscription?.cancel();
-    if (ownSpace != null && ownSpace != result.coupleId) {
-      // Content moves to the partner's space (memory photos are copied there
-      // by MemoriesProvider); the old solo space is purged with the account.
-      await _rememberPreviousCouple(ownSpace);
-      // The own invite code points to the old space: nobody may join it now.
-      await _sync.deleteInvite(_currentUser.inviteCode);
-    }
-    _coupleId = result.coupleId;
+    final result = await _join(code, _currentUser.name);
     final resolvedPartner = result.partnerName;
 
     // The partner's space is the source of truth for the reunion: one set
@@ -1013,9 +902,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (resolvedPartner != null) {
       await prefs.setString('ciftapp_partner_name', resolvedPartner);
     }
-    if (_coupleId != null) {
-      await prefs.setString('ciftapp_couple_id', _coupleId!);
-    }
+    await _couple.saveCoupleId();
 
     _startCoupleSync();
   }
@@ -1024,18 +911,9 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// starts over in a fresh, empty space with their own invite code.
   /// Throws when leaving fails; the state is then left untouched.
   Future<void> unpairCouple() async {
-    final oldCoupleId = _coupleId;
-    if (oldCoupleId != null) {
-      // A future partner of the one who stays must not see these answers.
-      await _deleteMyAnswers(oldCoupleId);
-      await _sync.leaveCouple(oldCoupleId);
-    }
-    _coupleSubscription?.cancel();
+    await _couple.leave();
     _myPhotoUrl = null;
     _partnerPhotoUrl = null;
-    _invitePaused = false;
-    _coupleId = null;
-    _inviteEnsured = false;
     _dataGeneration++;
     _partnerTimeZoneName = null;
     _partnerPublishedOffset = null;
@@ -1052,7 +930,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('ciftapp_is_paired', false);
     await prefs.remove('ciftapp_partner_name');
-    await prefs.remove('ciftapp_couple_id');
+    await _couple.saveCoupleId();
     await prefs.remove('ciftapp_partner_tz_name');
     await prefs.remove('ciftapp_couple_premium_until');
     await prefs.remove('ciftapp_my_photo');
@@ -1063,41 +941,6 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _partnerBirthday = null;
 
     await _createOwnSpace();
-  }
-
-  Future<void> _deleteMyAnswers(String coupleId) async {
-    final myUid = _sync.currentUid;
-    if (myUid == null) return;
-    for (final collection in const ['answers', 'quiz', 'whoMore', 'reactions']) {
-      try {
-        await _data.deleteFieldEverywhere(coupleId, collection, myUid);
-        await _data.deleteFieldEverywhere(coupleId, collection, 'day_$myUid');
-        if (collection == 'reactions') await _data.deleteFieldEverywhere(coupleId, collection, 'seen_$myUid');
-      } catch (e) {
-        debugPrint('Delete answers error: $e');
-      }
-    }
-  }
-
-  static const _previousCouplesKey = 'ciftapp_previous_couples';
-
-  Future<void> _rememberPreviousCouple(String coupleId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final list = prefs.getStringList(_previousCouplesKey) ?? [];
-    if (!list.contains(coupleId)) {
-      await prefs.setStringList(_previousCouplesKey, [...list, coupleId]);
-    }
-  }
-
-  /// Deletes a couple space this user is the last member of.
-  Future<void> _purgeCoupleSpace(String coupleId) async {
-    try {
-      await _data.deleteAll(coupleId);
-      await PhotoStorage.deleteCoupleFolder(coupleId);
-      await _sync.deleteCouple(coupleId);
-    } catch (e) {
-      debugPrint('Purge couple space $coupleId error: $e');
-    }
   }
 
   /// Deletes the account and its cloud data (Apple 5.1.1(v), KVKK).
@@ -1114,32 +957,11 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (reauthenticate != null && !await reauthenticate()) return DeleteAccountResult.cancelled;
 
     final prefs = await SharedPreferences.getInstance();
-    final coupleId = _coupleId;
-
-    if (coupleId != null) {
-      final members = await _sync.memberCount(coupleId);
-      // Unknown: never risk wiping the partner's shared content.
-      if (members == null) return DeleteAccountResult.failed;
-      if (members > 1) {
-        await _deleteMyAnswers(coupleId);
-        try {
-          await _sync.leaveCouple(coupleId);
-        } catch (_) {
-          return DeleteAccountResult.failed;
-        }
-      } else {
-        await _purgeCoupleSpace(coupleId);
-      }
-    }
-    _coupleSubscription?.cancel();
-    for (final previous in prefs.getStringList(_previousCouplesKey) ?? const <String>[]) {
-      if (previous != coupleId) await _purgeCoupleSpace(previous);
-    }
-    await _sync.deleteInvite(_currentUser.inviteCode);
+    if (!await _couple.deleteMySpaces(_currentUser.inviteCode)) return DeleteAccountResult.failed;
     await _premium.logOut();
     final userDeleted = await _sync.deleteCurrentUser();
 
-    _coupleId = null;
+    _couple.reset();
     await LocalStore.clearAll();
     await prefs.clear();
     // Like _syncWidget, not awaited: the platform side may never answer
@@ -1147,12 +969,9 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(WidgetSyncService.clear());
     _dataGeneration++;
     _hasCompletedSetup = false;
-    _inviteEnsured = false;
     _partnerUtcOffsetMinutes = null;
     _partnerTimeZoneName = null;
     _partnerPublishedOffset = null;
-    _mySeat = null;
-    _invitePaused = false;
     _myPhotoUrl = null;
     _partnerPhotoUrl = null;
     _initDefaultUser();
@@ -1165,7 +984,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       WidgetsBinding.instance.removeObserver(this);
     } catch (_) {}
-    _coupleSubscription?.cancel();
+    _couple.dispose();
     _premium.dispose();
     super.dispose();
   }
