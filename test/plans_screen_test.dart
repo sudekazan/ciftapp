@@ -65,7 +65,7 @@ void main() {
     final soon = DateTime(now.year, now.month, now.day).add(const Duration(days: 5));
     await pumpPlans(tester, {
       'ciftapp_my_birthday': '1998-${soon.month.toString().padLeft(2, '0')}-${soon.day.toString().padLeft(2, '0')}',
-      'ciftapp_start_date': DateTime(now.year - 2, soon.month, soon.day).toIso8601String(),
+      'ciftapp_start_date': DateTime(soon.year - 2, soon.month, soon.day).toIso8601String(),
     });
 
     expect(find.text('Yaklaşanlar'), findsOneWidget);
