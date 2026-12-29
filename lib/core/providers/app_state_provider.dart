@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue, Timestamp;
+import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../localization/app_localizations.dart';
@@ -11,8 +11,10 @@ import '../models/notification_prefs.dart';
 import '../models/pulse_kind.dart';
 import '../models/relationship_mode.dart';
 import '../premium/limits.dart';
+import '../premium/premium_state.dart';
 import '../models/user_model.dart';
 import '../services/analytics_service.dart';
+import '../services/cloud_time.dart';
 import '../services/couple_data_store.dart';
 import '../services/couple_sync_service.dart';
 import '../services/local_store.dart';
@@ -39,10 +41,7 @@ enum DeleteAccountResult {
 class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   final CoupleSyncService _sync;
   final CoupleDataStore _data;
-  final PurchaseGateway _purchases;
-  StreamSubscription<PremiumStatus>? _premiumSubscription;
-  PremiumStatus? _subscription;
-  bool _purchasesLoggedIn = false;
+  final PremiumState _premium;
   late UserModel _currentUser;
   String _currentLanguage = 'tr';
   ThemeMode _themeMode = ThemeMode.light;
@@ -109,39 +108,17 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _pairedSince;
   DateTime? get pairedSince => _currentUser.isPaired ? _pairedSince : null;
 
-  /// The user's own store subscription (plan, renewal date, manage link).
-  PremiumStatus? get subscription => _subscription;
+  /// See [PremiumState]; exposed here so screens watch a single provider.
+  PremiumStatus? get subscription => _premium.subscription;
+  DateTime? get couplePremiumUntil => _premium.coupleUntil;
+  bool get isPremiumFromPartner => _premium.isFromPartner;
 
-  // Premium = own subscription OR the couple's shared premium, which the
-  // backend writes to couples/{id}.premiumUntil when either partner pays.
-  bool _ownPremium = false;
-  DateTime? _couplePremiumUntil;
-  String? _couplePremiumOwner;
+  /// Called right after a successful purchase or restore.
+  Future<void> upgradeToPremium() => _premium.markPurchased();
 
-  bool get _couplePremiumActive =>
-      _couplePremiumUntil != null && _couplePremiumUntil!.isAfter(DateTime.now());
-
-  /// Until when the couple's shared premium is valid, if any.
-  DateTime? get couplePremiumUntil => _couplePremiumActive ? _couplePremiumUntil : null;
-
-  /// Premium unlocked by the partner's subscription ("1 subscription = 2 users").
-  bool get isPremiumFromPartner =>
-      !_ownPremium && _couplePremiumActive && _couplePremiumOwner != _sync.currentUid;
-
-  static DateTime? _parseTime(Object? value) => switch (value) {
-        Timestamp t => t.toDate(),
-        DateTime d => d,
-        int ms => DateTime.fromMillisecondsSinceEpoch(ms),
-        String s => DateTime.tryParse(s),
-        _ => null,
-      };
-
-  void _refreshPremiumFlag() {
-    final premium = _ownPremium || _couplePremiumActive;
-    if (premium != _currentUser.isPremium) {
-      _currentUser = _currentUser.copyWith(isPremium: premium);
-      notifyListeners();
-    }
+  void _onPremiumChanged() {
+    _currentUser = _currentUser.copyWith(isPremium: _premium.isActive);
+    notifyListeners();
   }
 
   /// Incremented when the user leaves a couple or deletes the account, telling
@@ -219,14 +196,21 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     // The zone may change while travelling; refresh it when the app returns.
     if (state == AppLifecycleState.resumed) {
       _publishMyTimeZone();
-      _refreshPremiumFlag(); // the shared premium may have expired meanwhile
+      // The shared premium may have expired meanwhile.
+      if (_premium.isActive != _currentUser.isPremium) _onPremiumChanged();
     }
   }
 
-  AppStateProvider({CoupleSyncService? sync, CoupleDataStore? data, PurchaseGateway? purchases})
-      : _sync = sync ?? FirestoreCoupleSyncService.instance,
-        _data = data ?? FirestoreCoupleDataStore.instance,
-        _purchases = purchases ?? PurchaseService.instance {
+  factory AppStateProvider({CoupleSyncService? sync, CoupleDataStore? data, PurchaseGateway? purchases}) {
+    final syncService = sync ?? FirestoreCoupleSyncService.instance;
+    return AppStateProvider._(
+      syncService,
+      data ?? FirestoreCoupleDataStore.instance,
+      PremiumState(purchases ?? PurchaseService.instance, currentUid: () => syncService.currentUid),
+    );
+  }
+
+  AppStateProvider._(this._sync, this._data, this._premium) {
     try {
       WidgetsBinding.instance.addObserver(this);
     } catch (_) {
@@ -234,6 +218,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     NotificationService.instance.onTokenChanged = (_) => _publishPushTarget();
     _initDefaultUser();
+    _premium.addListener(_onPremiumChanged);
     _loadFromPreferences();
   }
 
@@ -288,9 +273,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       final isPaired = prefs.getBool('ciftapp_is_paired') ?? false;
       final partnerName = prefs.getString('ciftapp_partner_name');
       final userName = prefs.getString('ciftapp_user_name');
-      final isPrem = prefs.getBool('ciftapp_is_premium') ?? false;
-      _ownPremium = isPrem;
-      _couplePremiumUntil = DateTime.tryParse(prefs.getString('ciftapp_couple_premium_until') ?? '');
+      _premium.load(prefs);
       _hasCompletedSetup = prefs.getBool('ciftapp_setup_completed') ?? false;
       _partnerUtcOffsetMinutes = prefs.getInt('ciftapp_partner_utc_offset_min');
       _partnerTimeZoneName = prefs.getString('ciftapp_partner_tz_name');
@@ -337,7 +320,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
             : RelationshipMode.longDistance,
         isPaired: isPaired,
         partnerName: partnerName,
-        isPremium: isPrem || _couplePremiumActive,
+        isPremium: _premium.isActive,
         relationshipStartDate: startDate ?? _currentUser.relationshipStartDate,
         nextReunionDate: reunionDate ?? _currentUser.nextReunionDate,
         reunionLocation: reunionLoc ?? _currentUser.reunionLocation,
@@ -356,16 +339,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       _isLoading = false;
       notifyListeners();
-
-      if (_purchases.isConfigured) {
-        // Renewals, expiry, refunds and purchases made outside the app.
-        _premiumSubscription = _purchases.statusChanges.listen(_applyPremiumStatus);
-        // On errors the result is null and the last known value is kept, so a
-        // network problem never takes premium away from a paying user.
-        _purchases.fetchStatus().then((status) {
-          if (status != null) _applyPremiumStatus(status);
-        });
-      }
+      _premium.connect();
     }
   }
 
@@ -403,10 +377,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     final uid = _sync.currentUid;
     unawaited(AnalyticsService.setUserId(uid));
-    if (uid != null && !_purchasesLoggedIn && _purchases.isConfigured) {
-      _purchasesLoggedIn = true;
-      unawaited(_purchases.logIn(uid));
-    }
+    _premium.logIn(uid);
   }
 
   Future<void> _onCoupleUpdate(Map<String, dynamic> data) async {
@@ -442,13 +413,13 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
 
-    final pairedAt = _parseTime(data['pairedAt']);
+    final pairedAt = parseCloudTime(data['pairedAt']);
     if (pairedAt != _pairedSince) {
       _pairedSince = pairedAt;
       notifyListeners();
     }
     await _applySharedSettings(data, partnerId);
-    await _applyCouplePremium(data);
+    await _premium.applyCouple(data);
     await _applyPhotos(data, myUid, partnerId);
     await _applyPersonalFields(data, myUid, partnerId);
     _applyPulseCount(data, myUid, partnerId);
@@ -1068,7 +1039,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     _dataGeneration++;
     _partnerTimeZoneName = null;
     _partnerPublishedOffset = null;
-    _clearCouplePremium();
+    _premium.clearCouple();
 
     _currentUser = _currentUser.copyWith(
       isPaired: false,
@@ -1129,48 +1100,6 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _applyPremiumStatus(PremiumStatus status) async {
-    _subscription = status;
-    final changed = status.isActive != _ownPremium;
-    _ownPremium = status.isActive;
-    _refreshPremiumFlag();
-    notifyListeners();
-    if (changed) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('ciftapp_is_premium', status.isActive);
-    }
-  }
-
-  /// Called right after a successful purchase or restore.
-  Future<void> upgradeToPremium() async {
-    _ownPremium = true;
-    _refreshPremiumFlag();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('ciftapp_is_premium', true);
-  }
-
-  Future<void> _applyCouplePremium(Map<String, dynamic> data) async {
-    final until = _parseTime(data['premiumUntil']);
-    final owner = data['premiumOwner'] as String?;
-    if (until == _couplePremiumUntil && owner == _couplePremiumOwner) return;
-    _couplePremiumUntil = until;
-    _couplePremiumOwner = owner;
-    _refreshPremiumFlag();
-    notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    if (until == null) {
-      await prefs.remove('ciftapp_couple_premium_until');
-    } else {
-      await prefs.setString('ciftapp_couple_premium_until', until.toIso8601String());
-    }
-  }
-
-  void _clearCouplePremium() {
-    _couplePremiumUntil = null;
-    _couplePremiumOwner = null;
-    _refreshPremiumFlag();
-  }
-
   /// Deletes the account and its cloud data (Apple 5.1.1(v), KVKK).
   ///
   /// - With a partner: this user leaves the couple and their answers are
@@ -1207,12 +1136,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (previous != coupleId) await _purgeCoupleSpace(previous);
     }
     await _sync.deleteInvite(_currentUser.inviteCode);
-    await _purchases.logOut();
-    _purchasesLoggedIn = false;
-    _subscription = null;
-    _ownPremium = false;
-    _couplePremiumUntil = null;
-    _couplePremiumOwner = null;
+    await _premium.logOut();
     final userDeleted = await _sync.deleteCurrentUser();
 
     _coupleId = null;
@@ -1242,7 +1166,7 @@ class AppStateProvider extends ChangeNotifier with WidgetsBindingObserver {
       WidgetsBinding.instance.removeObserver(this);
     } catch (_) {}
     _coupleSubscription?.cancel();
-    _premiumSubscription?.cancel();
+    _premium.dispose();
     super.dispose();
   }
 }
