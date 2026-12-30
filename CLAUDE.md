@@ -15,7 +15,8 @@ Uzak mesafede ya da aynı evde yaşayan çiftler için ortak anı, plan ve hayal
 - Satın alma: `lib/core/services/purchase_service.dart`
 - Güvenlik kuralları: `firestore.rules`, `storage.rules`
 - Web sayfaları (GitHub Pages): `docs/` (davet, gizlilik, şartlar, destek)
-- Konsolda yapılacak mağaza adımları: MAGAZA_KONTROL_LISTESI.md
+- Plan, kontrol ve test listeleri: `belgeler/` (web sitesi olan `docs/` içine konmaz)
+- Konsolda yapılacak mağaza adımları: `belgeler/MAGAZA_KONTROL_LISTESI.md`
 
 # Komutlar
 ```bash
