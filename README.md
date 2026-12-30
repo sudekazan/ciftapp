@@ -32,7 +32,7 @@ cevaplar Firebase üzerinden gerçek zamanlı paylaşılır.
 - **Planlar sekmesi:** Takvim, Görevler, Alışveriş ve Film & Dizi (ortak izleme listesi: herkesin kendi
   1–5 yıldızı, ortak not). Görevler ve Alışveriş yalnızca "Birlikte yaşıyoruz" modunda görünür; uzak
   mesafede gizlidir, veriler silinmez. Bu sekmelerin bildirimine dokununca ilgili alt sekme açılır
-- **Premium (RevenueCat):** aylık/yıllık abonelik, "1 üyelik = 2 kişi"
+- **Premium (RevenueCat):** aylık/yıllık abonelik, isteğe bağlı ömür boyu plan (tek seferlik ödeme), "1 üyelik = 2 kişi"
 - **Bildirimler:** 8 tür tek tek kapatılabilir ("Tamamlananlar" — görev bitti / ürün alındı — varsayılan kapalı), gece sessiz saatleri (varsayılan 23:00–08:00).
   Saatli planlar 1 saat önce, saatsiz planlar o gün 09:00'da; partnerin doğum günü 1 hafta ve
   1 gün önce + o gün hatırlatılır. Bildirime dokununca anı / günün sorusu doğrudan açılır
@@ -44,10 +44,10 @@ cevaplar Firebase üzerinden gerçek zamanlı paylaşılır.
 ### Ücretsiz / Premium
 
 Sınırlar `lib/core/premium/limits.dart` içinde tek yerden yönetilir ve aynı anahtar
-adlarıyla Firebase Remote Config'ten değiştirilebilir.
+adlarıyla Firebase Remote Config'ten değiştirilebilir (anı başına foto sınırı hariç).
 
-Anı başına foto sınırı (3 / 20) `firestore.rules` içinde de kontrol edilir; Remote Config'te
-bu değerler değişirse kurallar da güncellenmeli. Eski anılarda foto sayısı artmadıkça düzenleme
+Anı başına foto sınırı (3 / 20) `firestore.rules` içinde de sabittir; bu yüzden Remote Config'te
+değiştirilmez. Eski anılarda foto sayısı artmadıkça düzenleme
 serbest. Anı sayısı ve aylık kapsül sınırı bilinçli olarak yalnızca uygulamada.
 
 | Özellik | Ücretsiz | Premium |
@@ -61,11 +61,13 @@ serbest. Anı sayısı ve aylık kapsül sınırı bilinçli olarak yalnızca uy
 ## Mimari
 
 - `lib/core/services/couple_sync_service.dart` — eşleşme, çift belgesi, davet kodları
+- `lib/core/services/couple_connection.dart` — kullanıcının çift alanı: açma, katılma, davet, ayrılma, silme
 - `lib/core/services/couple_data_store.dart` + `synced_list.dart` — `couples/{id}/{koleksiyon}`
   senkronu, yerel önbellek (çevrimdışı açılış)
 - `lib/core/providers/` — Provider tabanlı durum; içerik provider'ları aktif çift alanına
   `ChangeNotifierProxyProvider` ile bağlanır
 - `lib/core/services/purchase_service.dart` — RevenueCat (`PurchaseGateway` arayüzü)
+- `lib/core/premium/premium_state.dart` — premium açık mı, kimin aboneliğiyle
 - `functions/` — Cloud Functions: RevenueCat webhook (çift premium'u), push bildirimleri,
   zaman kapsülü bildirimi, silinen kullanıcı temizliği
 - `firestore.rules`, `storage.rules` — yalnızca çift üyeleri erişebilir
@@ -104,6 +106,9 @@ cd functions && npm test          # Cloud Functions yardımcı testleri
 cd security-tests && npm install && npm test   # güvenlik kuralları (emülatör, JDK 21+)
 ```
 
+Bu üç test grubu her PR'da ve `main`'e her birleştirmede GitHub'da da çalışır
+(`.github/workflows/testler.yml`). Plan, kontrol ve test listeleri `belgeler/` klasöründedir.
+
 ## Yayın öncesi kurulum (bir kez)
 
 1. **Firebase kuralları ve index'ler:** `firebase deploy --only firestore,storage`
@@ -128,8 +133,8 @@ cd security-tests && npm install && npm test   # güvenlik kuralları (emülatö
    - `flutterfire configure` ile `firebase_options.dart`, `google-services.json` ve
      `GoogleService-Info.plist` dosyalarını yeniden üretin; iOS'ta `REVERSED_CLIENT_ID` değerini
      Info.plist'e URL scheme olarak ekleyin. İstemci kimlikleri yoksa Google butonu gizli kalır.
-7. **Davet sayfası:** App Store'da yayınlandıktan sonra `docs/davet.html` içindeki
-   `APP_STORE_ID` değerini girin.
+7. **Davet sayfası:** `docs/davet.html` içindeki `APP_STORE_ID`, App Store'daki uygulamanın
+   kimliğidir (girildi).
 
 ## Lisans
 
